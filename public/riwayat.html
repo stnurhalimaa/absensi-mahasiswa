@@ -1,36 +1,43 @@
 <!doctype html>
 <html lang="id">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Riwayat - Absensi</title></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Riwayat - Absensi</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
 <body>
-  <p><a href="/">&larr; Beranda</a></p>
-  <h1>Riwayat Kehadiran Saya</h1>
-  <p id="msg" style="color:red"></p>
-  <p id="who"></p>
+  <main class="container stack">
+    <div class="page-head"><div><h1>Riwayat kehadiran</h1><p id="who"></p></div></div>
+    <div class="grid" id="cards"></div>
+    <div>
+      <h2 style="margin-bottom:.6rem">Riwayat absensi</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Mata kuliah</th><th>Pertemuan</th><th>Tanggal</th><th>Status</th><th>Via</th></tr></thead>
+        <tbody id="riwayat"></tbody>
+      </table></div>
+    </div>
+  </main>
 
-  <h3>Rekap per mata kuliah</h3>
-  <table border="1" cellpadding="4">
-    <thead><tr><th>Mata kuliah</th><th>Hadir</th><th>Izin</th><th>Sakit</th><th>Alpha</th><th>Pertemuan</th><th>% Hadir</th></tr></thead>
-    <tbody id="rekap"></tbody>
-  </table>
-
-  <h3>Riwayat</h3>
-  <table border="1" cellpadding="4">
-    <thead><tr><th>Mata kuliah</th><th>Pertemuan</th><th>Tanggal</th><th>Status</th><th>Via</th></tr></thead>
-    <tbody id="riwayat"></tbody>
-  </table>
-
-  <script>
-    const $ = id => document.getElementById(id);
-    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    fetch('/api/reports/me', { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } })
-      .then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Gagal memuat'); return d; })
-      .then(d => {
-        $('who').textContent = `${d.mahasiswa.nim} - ${d.mahasiswa.nama}. Merah = di bawah ${d.ambang}%.`;
-        $('rekap').innerHTML = d.matkul.map(m => `<tr><td>${esc(m.kode)} - ${esc(m.nama)}</td><td>${m.hadir}</td><td>${m.izin}</td><td>${m.sakit}</td><td>${m.alpha}</td>
-          <td>${m.total}</td><td style="${m.berisiko ? 'color:red' : ''}"><b>${m.persen ?? '-'}</b></td></tr>`).join('');
-        $('riwayat').innerHTML = d.riwayat.map(r => `<tr><td>${esc(r.kode)}</td><td>${r.pertemuan_ke}</td><td>${esc(r.tanggal)}</td><td>${esc(r.status)}</td><td>${esc(r.via)}</td></tr>`).join('');
-      })
-      .catch(e => { $('msg').textContent = e.message; if (e.message.includes('login') || e.message.includes('Token')) location.href = '/?next=/riwayat.html'; });
+  <script type="module">
+    import { api, guard, esc, badge, percentBar, toast } from '/js/app.js';
+    await guard(['mahasiswa']);
+    try {
+      const d = await api('/reports/me');
+      document.getElementById('who').textContent = `${d.mahasiswa.nim} - ${d.mahasiswa.nama}. Merah = di bawah ${d.ambang}%.`;
+      document.getElementById('cards').innerHTML = d.matkul.map((m) => `
+        <div class="card stack">
+          <div class="card-head" style="margin:0"><h3>${esc(m.kode)}</h3>${m.berisiko ? badge('Berisiko', 'bad') : ''}</div>
+          <p class="muted small">${esc(m.nama)}</p>
+          ${percentBar(m.persen, m.berisiko)}
+          <div class="row">${badge('Hadir ' + m.hadir, 'ok')}${badge('Izin ' + m.izin, 'info')}${badge('Sakit ' + m.sakit, 'warn')}${badge('Alpha ' + m.alpha, 'bad')}</div>
+          <p class="muted small">${m.total} pertemuan terhitung</p>
+        </div>`).join('') || '<div class="card empty">Kamu belum terdaftar di mata kuliah mana pun.</div>';
+      document.getElementById('riwayat').innerHTML = d.riwayat.map((r) =>
+        `<tr><td>${esc(r.kode)}</td><td>${r.pertemuan_ke}</td><td>${esc(r.tanggal)}</td><td>${badge(r.status)}</td><td>${r.via === 'self' ? 'Mandiri' : 'Dosen'}</td></tr>`).join('')
+        || '<tr><td colspan="5" class="empty">Belum ada riwayat absensi.</td></tr>';
+    } catch (e) { toast(e.message, 'bad'); }
   </script>
 </body>
 </html>

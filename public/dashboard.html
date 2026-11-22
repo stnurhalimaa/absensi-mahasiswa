@@ -1,40 +1,61 @@
 <!doctype html>
 <html lang="id">
-<head><meta charset="utf-8"><title>Dashboard - Absensi</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dashboard - Absensi</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
 <body>
-  <p><a href="/">&larr; Beranda</a></p>
-  <h1>Dashboard Admin</h1>
-  <p id="msg" style="color:red"></p>
-  <p id="tot"></p>
+  <main class="container stack">
+    <div class="page-head"><div><h1>Dashboard</h1><p>Ringkasan kehadiran dan status sinkronisasi.</p></div></div>
 
-  <div style="max-width:700px"><canvas id="cRata"></canvas></div>
-  <div style="max-width:320px"><canvas id="cSync"></canvas></div>
+    <section class="grid" id="tiles"></section>
 
-  <h3>Mahasiswa berisiko (di bawah <span id="ambang"></span>%)</h3>
-  <table border="1" cellpadding="4">
-    <thead><tr><th>Mata kuliah</th><th>NIM</th><th>Nama</th><th>Hadir</th><th>Pertemuan</th><th>%</th></tr></thead>
-    <tbody id="risiko"></tbody>
-  </table>
-  <p><a href="/sync.html">Detail status sinkronisasi &rarr;</a></p>
+    <section class="grid two">
+      <div class="card"><h2>Rata-rata kehadiran per mata kuliah</h2><div class="chart-box"><canvas id="cRata"></canvas></div></div>
+      <div class="card">
+        <div class="card-head"><h2>Sinkronisasi Google Sheets</h2><a href="/sync.html" class="small">Detail</a></div>
+        <div class="chart-box"><canvas id="cSync"></canvas></div>
+      </div>
+    </section>
 
-  <script>
-    const $ = id => document.getElementById(id);
-    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    fetch('/api/reports/overview', { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } })
-      .then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Gagal memuat'); return d; })
-      .then(d => {
-        $('tot').textContent = `${d.total.mahasiswa} mahasiswa, ${d.total.matkul} mata kuliah, ${d.total.sesi} sesi, ${d.total.absensi} catatan absensi`;
-        $('ambang').textContent = d.ambang;
-        new Chart($('cRata'), { type: 'bar',
-          data: { labels: d.per_matkul.map(m => m.kode), datasets: [{ label: 'Rata-rata % hadir', data: d.per_matkul.map(m => m.rata_rata) }] },
-          options: { scales: { y: { min: 0, max: 100 } }, plugins: { title: { display: true, text: 'Rata-rata kehadiran per mata kuliah' } } } });
-        new Chart($('cSync'), { type: 'doughnut',
-          data: { labels: ['Berhasil', 'Pending', 'Gagal'], datasets: [{ data: [d.sync.synced, d.sync.pending, d.sync.failed] }] },
-          options: { plugins: { title: { display: true, text: 'Status sinkronisasi Sheets' } } } });
-        $('risiko').innerHTML = d.berisiko.map(r => `<tr><td>${esc(r.kode)}</td><td>${esc(r.nim)}</td><td>${esc(r.nama)}</td><td>${r.hadir}</td><td>${r.total}</td><td style="color:red"><b>${r.persen}</b></td></tr>`).join('') || '<tr><td colspan="6">Tidak ada</td></tr>';
-      })
-      .catch(e => { $('msg').textContent = e.message; if (/login|Token|akses/.test(e.message)) location.href = '/'; });
+    <section>
+      <h2 style="margin-bottom:.6rem">Mahasiswa berisiko <span class="muted small" id="ambang"></span></h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Mata kuliah</th><th>NIM</th><th>Nama</th><th class="num">Hadir</th><th class="num">Pertemuan</th><th style="min-width:170px">% Hadir</th></tr></thead>
+        <tbody id="risiko"></tbody>
+      </table></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { api, guard, esc, percentBar, toast, cssVar, chartTheme } from '/js/app.js';
+    await guard(['admin']);
+    const $ = (id) => document.getElementById(id);
+    const tile = (n, l, kind = '') => `<div class="card stat ${kind}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+
+    try {
+      const d = await api('/reports/overview');
+      $('tiles').innerHTML = tile(d.total.mahasiswa, 'Mahasiswa') + tile(d.total.matkul, 'Mata kuliah')
+        + tile(d.total.sesi, 'Sesi pertemuan') + tile(d.total.absensi, 'Catatan absensi');
+      $('ambang').textContent = `(di bawah ${d.ambang}%)`;
+
+      chartTheme();
+      const accent = cssVar('--accent');
+      new Chart($('cRata'), { type: 'bar',
+        data: { labels: d.per_matkul.map((m) => m.kode), datasets: [{ label: 'Rata-rata % hadir', data: d.per_matkul.map((m) => m.rata_rata), backgroundColor: accent, borderRadius: 6 }] },
+        options: { scales: { y: { min: 0, max: 100 } }, plugins: { legend: { display: false } } } });
+      new Chart($('cSync'), { type: 'doughnut',
+        data: { labels: ['Berhasil', 'Menunggu', 'Gagal'], datasets: [{ data: [d.sync.synced, d.sync.pending, d.sync.failed], backgroundColor: [cssVar('--ok'), cssVar('--warn'), cssVar('--bad')], borderWidth: 0 }] },
+        options: { cutout: '65%', plugins: { legend: { position: 'bottom' } } } });
+
+      $('risiko').innerHTML = d.berisiko.map((r) => `<tr><td>${esc(r.kode)}</td><td>${esc(r.nim)}</td><td>${esc(r.nama)}</td>
+        <td class="num">${r.hadir}</td><td class="num">${r.total}</td><td>${percentBar(r.persen, true)}</td></tr>`).join('')
+        || '<tr><td colspan="6" class="empty">Tidak ada mahasiswa berisiko.</td></tr>';
+    } catch (e) { toast(e.message, 'bad'); }
   </script>
 </body>
 </html>

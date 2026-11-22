@@ -1,86 +1,79 @@
 <!doctype html>
 <html lang="id">
-<head><meta charset="utf-8"><title>Absensi</title></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Absensi</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
 <body>
-  <h1>Sistem Absensi + Sinkronisasi Google Sheets</h1>
+  <main class="container" id="app"></main>
 
-  <div id="loginBox">
-    <h2>Login</h2>
-    <form id="loginForm">
-      <p><input id="email" type="email" placeholder="email" required></p>
-      <p><input id="password" type="password" placeholder="password" required></p>
-      <button>Masuk</button>
-    </form>
-    <p id="msg" style="color:red"></p>
-  </div>
+  <script type="module">
+    import { api, setToken, token, mountShell, menuFor, esc } from '/js/app.js';
+    const app = document.getElementById('app');
 
-  <div id="appBox" hidden>
-    <p>Login sebagai <b id="who"></b> (<span id="role"></span>)</p>
-    <button id="logout">Logout</button>
-    <h3>Menu</h3>
-    <ul id="menu"></ul>
-  </div>
-
-  <h3>Status sistem</h3>
-  <pre id="health">memuat...</pre>
-
-  <script>
-    const $ = id => document.getElementById(id);
-    const MENU = {
-      admin: ['Kelola mahasiswa', 'Kelola mata kuliah', 'Status sync'],
-      dosen: ['Sesi pertemuan', 'Input absensi', 'Rekap'],
-      mahasiswa: ['Absen dengan kode', 'Riwayat kehadiran'],
+    const DESC = {
+      '/dashboard.html': 'Ringkasan kehadiran dan status sistem.',
+      '/admin.html': 'Kelola dosen, mahasiswa, mata kuliah, dan peserta kelas.',
+      '/laporan.html': 'Rekap kehadiran, grafik, dan ekspor CSV.',
+      '/sync.html': 'Pantau pengiriman data ke Google Sheets.',
+      '/dosen.html': 'Buat sesi pertemuan, input absensi, dan buka kode absen.',
+      '/absen.html': 'Masukkan kode dari dosen untuk absen.',
+      '/riwayat.html': 'Lihat rekap dan riwayat kehadiranmu.',
     };
-
-    async function api(path, opts = {}) {
-      const token = localStorage.getItem('token');
-      const res = await fetch('/api' + path, {
-        ...opts,
-        headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Request gagal');
-      return data;
-    }
 
     function goNext() {
       const next = new URLSearchParams(location.search).get('next');
-      if (next && next.startsWith('/') && !next.startsWith('//')) location.href = next;
+      if (next && next.startsWith('/') && !next.startsWith('//')) { location.href = next; return true; }
+      return false;
     }
 
-    function show(user) {
-      $('loginBox').hidden = !!user;
-      $('appBox').hidden = !user;
-      if (!user) return;
-      $('who').textContent = user.nama;
-      $('role').textContent = user.role;
-      $('menu').innerHTML = MENU[user.role].map(m => '<li>' + m + ' (belum tersedia)</li>').join('');
-      if (user.role === 'mahasiswa') $('menu').innerHTML = '<li><a href="/absen.html">Absen dengan kode</a></li><li><a href="/riwayat.html">Riwayat & rekap kehadiran saya</a></li>';
-      if (user.role === 'dosen') $('menu').innerHTML = '<li><a href="/dosen.html">Sesi pertemuan & input absensi</a></li><li><a href="/laporan.html">Laporan rekap, grafik & CSV</a></li>';
-      if (user.role === 'admin') $('menu').innerHTML = '<li><a href="/dashboard.html">Dashboard</a></li><li><a href="/laporan.html">Laporan rekap & CSV</a></li><li><a href="/sync.html">Status sinkronisasi Google Sheets</a></li><li><a href="/admin.html">Data master (mahasiswa, matkul, dosen, enrollment)</a></li>' + $('menu').innerHTML.replace(/<li>(Kelola|Status sync)[^]*?<\/li>/g, '');
+    function renderLogin() {
+      document.querySelector('.topbar')?.remove();
+      app.className = 'container narrow';
+      app.innerHTML = `
+        <div class="card login">
+          <h1>Masuk</h1>
+          <p class="muted" style="margin-bottom:1.2rem">Sistem Absensi dengan sinkronisasi Google Sheets</p>
+          <form id="form" class="stack">
+            <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required autofocus></div>
+            <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
+            <p id="err" class="alert bad" hidden></p>
+            <button class="btn btn-primary btn-block" id="go">Masuk</button>
+          </form>
+        </div>`;
+      document.getElementById('form').onsubmit = async (e) => {
+        e.preventDefault();
+        const err = document.getElementById('err'), go = document.getElementById('go');
+        err.hidden = true; go.disabled = true;
+        try {
+          const { token: t, user } = await api('/auth/login', {
+            method: 'POST', auth: false,
+            body: { email: document.getElementById('email').value, password: document.getElementById('password').value },
+          });
+          setToken(t);
+          if (!goNext()) renderHome(user);
+        } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+        finally { go.disabled = false; }
+      };
     }
 
-    $('loginForm').onsubmit = async e => {
-      e.preventDefault();
-      $('msg').textContent = '';
-      try {
-        const { token, user } = await api('/auth/login', {
-          method: 'POST',
-          body: JSON.stringify({ email: $('email').value, password: $('password').value }),
-        });
-        localStorage.setItem('token', token);
-        show(user);
-        goNext();
-      } catch (err) { $('msg').textContent = err.message; }
-    };
-
-    $('logout').onclick = () => { localStorage.removeItem('token'); show(null); };
+    function renderHome(user) {
+      mountShell(user);
+      app.className = 'container';
+      app.innerHTML = `
+        <div class="page-head"><div><h1>Halo, ${esc(user.nama)}</h1><p>Pilih menu untuk mulai.</p></div></div>
+        <div class="grid">${menuFor(user.role).map(([href, label]) =>
+          `<a class="card" href="${href}"><h3>${esc(label)}</h3><p class="muted">${esc(DESC[href] ?? '')}</p></a>`).join('')}</div>`;
+    }
 
     (async () => {
-      if (localStorage.getItem('token')) {
-        try { show((await api('/auth/me')).user); } catch { localStorage.removeItem('token'); show(null); }
+      if (token()) {
+        try { const { user } = await api('/auth/me'); if (!goNext()) renderHome(user); return; } catch { /* token tidak valid */ }
       }
-      fetch('/api/health').then(r => r.json()).then(j => $('health').textContent = JSON.stringify(j, null, 2));
+      renderLogin();
     })();
   </script>
 </body>

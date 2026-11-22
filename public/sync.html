@@ -1,74 +1,75 @@
 <!doctype html>
 <html lang="id">
-<head><meta charset="utf-8"><title>Status Sync - Absensi</title></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sinkronisasi - Absensi</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
 <body>
-  <p><a href="/">&larr; Beranda</a></p>
-  <h1>Status Sinkronisasi Google Sheets</h1>
-  <p id="msg" style="color:red"></p>
+  <main class="container stack">
+    <div class="page-head"><div><h1>Sinkronisasi Google Sheets</h1><p>Pantau dan kendalikan pengiriman absensi ke spreadsheet.</p></div></div>
 
-  <p>
-    Pending: <b id="nPending">-</b> |
-    Berhasil: <b id="nSynced">-</b> |
-    Gagal: <b id="nFailed">-</b> |
-    Telegram: <b id="tg">-</b>
-  </p>
-  <p>
-    <button id="run">Sync sekarang</button>
-    <button id="retryAll">Coba lagi semua yang gagal</button>
-    <button id="testAlert">Kirim tes Telegram</button>
-    <label><input type="checkbox" id="auto" checked> auto-refresh 5 dtk</label>
-  </p>
-  <p id="info"></p>
+    <section class="grid" id="tiles"></section>
 
-  <table border="1" cellpadding="4">
-    <thead><tr><th>Job</th><th>Matkul</th><th>Pert.</th><th>NIM</th><th>Absen</th><th>Status sync</th><th>Percobaan</th><th>Percobaan berikutnya</th><th>Error terakhir</th><th></th></tr></thead>
-    <tbody id="jobs"></tbody>
-  </table>
+    <section class="card">
+      <div class="row">
+        <button class="btn btn-primary" id="run">Sync sekarang</button>
+        <button class="btn" id="retryAll">Coba lagi semua yang gagal</button>
+        <button class="btn" id="testAlert">Kirim tes Telegram</button>
+        <span class="grow"></span>
+        <label class="check"><input type="checkbox" id="auto" checked> Perbarui otomatis</label>
+      </div>
+      <p class="alert" id="info" hidden style="margin-top:.8rem"></p>
+    </section>
 
-  <script>
-    const $ = id => document.getElementById(id);
-    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    async function api(path, method = 'GET', body) {
-      const res = await fetch('/api' + path, {
-        method,
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('token') },
-        body: body && JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Request gagal');
-      return data;
-    }
-    const run = fn => async (...a) => { $('msg').textContent = ''; try { await fn(...a); } catch (e) { $('msg').textContent = e.message; } };
-    const fmt = t => t ? new Date(t).toLocaleTimeString('id-ID') : '-';
-    const color = { synced: 'green', pending: 'darkorange', failed: 'red' };
+    <section>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Job</th><th>Mata kuliah</th><th class="num">Pert.</th><th>NIM</th><th>Absensi</th><th>Status</th><th class="num">Percobaan</th><th>Berikutnya</th><th>Error terakhir</th><th></th></tr></thead>
+        <tbody id="jobs"></tbody>
+      </table></div>
+    </section>
+  </main>
 
-    const refresh = run(async () => {
+  <script type="module">
+    import { api, guard, esc, badge, toast, act, fmtTime } from '/js/app.js';
+    await guard(['admin']);
+    const $ = (id) => document.getElementById(id);
+    const tile = (n, l, kind = '') => `<div class="card stat ${kind}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+
+    async function refresh() {
       const d = await api('/sync/status');
-      $('nPending').textContent = d.total.pending;
-      $('nSynced').textContent = d.total.synced;
-      $('nFailed').textContent = d.total.failed;
-      $('tg').textContent = d.telegram ? 'aktif' : 'belum diatur';
-      $('jobs').innerHTML = d.jobs.map(j => `<tr>
-        <td>${j.id}</td><td>${esc(j.kode)}</td><td>${j.pertemuan_ke}</td><td>${esc(j.nim)}</td><td>${esc(j.absen)}</td>
-        <td style="color:${color[j.status]}"><b>${j.status}</b></td><td>${j.attempts}</td>
-        <td>${j.status === 'pending' ? fmt(j.next_retry_at) : '-'}</td><td>${esc(j.last_error || '')}</td>
-        <td>${j.status === 'failed' ? `<button data-retry="${j.id}">Coba lagi</button>` : ''}</td></tr>`).join('');
-    });
+      $('tiles').innerHTML = tile(d.total.synced, 'Berhasil', 'ok') + tile(d.total.pending, 'Menunggu', d.total.pending ? 'warn' : '')
+        + tile(d.total.failed, 'Gagal', d.total.failed ? 'bad' : '')
+        + tile(d.telegram ? 'Aktif' : 'Belum diatur', 'Notifikasi Telegram');
+      $('jobs').innerHTML = d.jobs.map((j) => `<tr>
+        <td>#${j.id}</td><td>${esc(j.kode)}</td><td class="num">${j.pertemuan_ke}</td><td>${esc(j.nim)}</td><td>${badge(j.absen)}</td>
+        <td>${badge({ synced: 'Berhasil', pending: 'Menunggu', failed: 'Gagal' }[j.status], j.status === 'synced' ? 'ok' : j.status === 'failed' ? 'bad' : 'warn')}</td>
+        <td class="num">${j.attempts}</td><td>${j.status === 'pending' ? fmtTime(j.next_retry_at) : '-'}</td>
+        <td class="small" style="max-width:260px;color:var(--bad)">${esc(j.last_error ?? '')}</td>
+        <td class="right">${j.status === 'failed' ? `<button class="btn btn-sm" data-retry="${j.id}">Coba lagi</button>` : ''}</td></tr>`).join('')
+        || '<tr><td colspan="10" class="empty">Belum ada job sinkronisasi.</td></tr>';
+    }
 
-    const summarize = r => `Diproses ${r.diproses}: berhasil ${r.berhasil}, akan diulang ${r.akan_diulang}, gagal permanen ${r.gagal_permanen}` + (r.diulang !== undefined ? ` (diulang ${r.diulang})` : '');
-    $('run').onclick = run(async () => { $('info').textContent = summarize(await api('/sync/run', 'POST')); await refresh(); });
-    $('retryAll').onclick = run(async () => { $('info').textContent = summarize(await api('/sync/retry', 'POST', {})); await refresh(); });
-    $('testAlert').onclick = run(async () => { await api('/sync/test-alert', 'POST'); $('info').textContent = 'Pesan uji terkirim ke Telegram.'; });
-    $('jobs').onclick = run(async e => {
-      if (e.target.dataset.retry) { $('info').textContent = summarize(await api('/sync/retry', 'POST', { id: +e.target.dataset.retry })); await refresh(); }
-    });
+    const summarize = (r) => {
+      const el = $('info');
+      el.hidden = false;
+      el.className = 'alert ' + (r.gagal_permanen ? 'bad' : r.akan_diulang ? 'warn' : 'ok');
+      el.textContent = `Diproses ${r.diproses}: berhasil ${r.berhasil}, akan diulang ${r.akan_diulang}, gagal permanen ${r.gagal_permanen}`
+        + (r.diulang !== undefined ? ` (di-reset ${r.diulang})` : '') + (r.error ? '. ' + r.error[0] : '');
+    };
 
-    run(async () => {
-      const me = await api('/auth/me');
-      if (me.user.role !== 'admin') { location.href = '/'; return; }
-      await refresh();
-      setInterval(() => { if ($('auto').checked) refresh(); }, 5000);
-    })();
+    $('run').onclick = (e) => act(e.currentTarget, async () => { summarize(await api('/sync/run', { method: 'POST' })); await refresh(); });
+    $('retryAll').onclick = (e) => act(e.currentTarget, async () => { summarize(await api('/sync/retry', { method: 'POST', body: {} })); await refresh(); });
+    $('testAlert').onclick = (e) => act(e.currentTarget, async () => { await api('/sync/test-alert', { method: 'POST' }); toast('Pesan uji terkirim ke Telegram', 'ok'); });
+    $('jobs').onclick = (e) => {
+      const id = e.target.dataset.retry;
+      if (id) act(e.target, async () => { summarize(await api('/sync/retry', { method: 'POST', body: { id: +id } })); await refresh(); });
+    };
+
+    await act(null, refresh);
+    setInterval(() => { if ($('auto').checked && !document.hidden) refresh().catch(() => {}); }, 5000);
   </script>
 </body>
 </html>

@@ -1,126 +1,149 @@
 <!doctype html>
 <html lang="id">
-<head><meta charset="utf-8"><title>Dosen - Absensi</title></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sesi & Absensi - Absensi</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
 <body>
-  <p><a href="/">&larr; Beranda</a></p>
-  <h1>Dosen: Sesi & Absensi</h1>
-  <p id="msg" style="color:red"></p>
+  <main class="container stack">
+    <div class="page-head"><div><h1>Sesi & absensi</h1><p>Buat sesi pertemuan, buka kode absen, dan kelola kehadiran.</p></div></div>
 
-  <h2>1. Pilih mata kuliah</h2>
-  <select id="course"></select>
-  <button id="newSession">Buat sesi pertemuan baru</button>
+    <section class="card">
+      <div class="row">
+        <div class="field grow"><label for="course">Mata kuliah</label><select id="course"></select></div>
+        <button class="btn btn-primary" id="newSession" style="align-self:end">Buat sesi baru</button>
+      </div>
+    </section>
 
-  <h2>2. Sesi pertemuan</h2>
-  <table border="1" cellpadding="4">
-    <thead><tr><th>Pertemuan</th><th>Tanggal</th><th>Status</th><th>Tercatat</th><th></th></tr></thead>
-    <tbody id="sessions"></tbody>
-  </table>
+    <section>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Pertemuan</th><th class="hide-sm">Tanggal</th><th>Status</th><th class="num">Tercatat</th><th></th></tr></thead>
+        <tbody id="sessions"></tbody>
+      </table></div>
+    </section>
 
-  <div id="attBox" hidden>
-    <h2>3. Absensi: <span id="attTitle"></span></h2>
-    <table border="1" cellpadding="4">
-      <thead><tr><th>NIM</th><th>Nama</th><th>Status</th><th>Via</th></tr></thead>
-      <tbody id="att"></tbody>
-    </table>
-    <h3>Absen mandiri (kode / QR)</h3>
-    <p>
-      Berlaku <input id="minutes" type="number" value="15" min="1" max="180" style="width:4em"> menit
-      <button id="openCode">Buka kode absen</button>
-      <button id="offCode">Matikan kode</button>
-    </p>
-    <div id="codeBox" hidden>
-      <div style="font-size:2.5em;letter-spacing:.2em;font-family:monospace" id="codeText"></div>
-      <div id="codeExp"></div>
-      <img id="qr" alt="QR" width="240" height="240">
-    </div>
-    <p>
-      <button id="markAll">Semua Hadir</button>
-      <button id="save">Simpan</button>
-      <button id="close">Tutup sesi (yang belum diisi = Alpha)</button>
-    </p>
-  </div>
+    <section class="card stack" id="attBox" hidden>
+      <div class="card-head" style="margin:0">
+        <h2 id="attTitle"></h2>
+        <div class="row">
+          <button class="btn" id="markAll">Semua hadir</button>
+          <button class="btn btn-primary" id="save">Simpan</button>
+          <button class="btn btn-danger" id="close">Tutup sesi</button>
+        </div>
+      </div>
 
-  <script>
-    const $ = id => document.getElementById(id);
-    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+      <div id="codeSection">
+        <div class="code-panel" id="codeBox" hidden>
+          <div class="stack">
+            <div class="muted small">Kode absen mandiri</div>
+            <div class="code-show" id="codeText"></div>
+            <div class="small" id="codeLeft"></div>
+          </div>
+          <img class="qr" id="qr" alt="QR kode absen" width="200" height="200">
+        </div>
+        <div class="row" style="margin-top:.8rem">
+          <div class="field"><label for="minutes">Berlaku (menit)</label><input id="minutes" type="number" value="15" min="1" max="180" style="width:6rem"></div>
+          <button class="btn" id="openCode" style="align-self:end">Buka kode absen</button>
+          <button class="btn" id="offCode" style="align-self:end">Matikan kode</button>
+        </div>
+      </div>
+
+      <div class="table-wrap"><table>
+        <thead><tr><th>NIM</th><th>Nama</th><th>Status</th><th class="hide-sm">Via</th></tr></thead>
+        <tbody id="att"></tbody>
+      </table></div>
+      <p class="muted small">Tutup sesi: mahasiswa yang belum diisi otomatis ditandai Alpha.</p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { api, guard, esc, badge, toast, act } from '/js/app.js';
+    await guard(['dosen', 'admin']);
+
+    const $ = (id) => document.getElementById(id);
     const STATUSES = ['Hadir', 'Izin', 'Sakit', 'Alpha'];
-    let currentSession = null;
-
-    async function api(path, method = 'GET', body) {
-      const res = await fetch('/api' + path, {
-        method,
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('token') },
-        body: body && JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Request gagal');
-      return data;
-    }
-    const run = fn => async (...a) => { $('msg').textContent = ''; try { await fn(...a); } catch (e) { $('msg').textContent = e.message; } };
+    let current = null, countdown = null;
 
     async function loadSessions() {
       const c = $('course').value;
       const rows = c ? await api('/sessions?course_id=' + c) : [];
-      $('sessions').innerHTML = rows.map(s => `<tr><td>${s.pertemuan_ke}</td><td>${esc(s.tanggal)}</td><td>${s.status}</td>
-        <td>${s.tercatat}/${s.peserta}</td><td><button data-open="${s.id}">Buka absensi</button></td></tr>`).join('');
-    }
-
-    async function openSession(id) {
-      const d = await api('/attendance?session_id=' + id);
-      currentSession = d.session;
-      $('attBox').hidden = false;
-      $('attTitle').textContent = `Pertemuan ${d.session.pertemuan_ke} (${d.session.status})`;
-      $('close').disabled = d.session.status === 'closed';
-      $('openCode').disabled = $('offCode').disabled = d.session.status === 'closed';
-      showCode(await api('/sessions/' + id));
-      $('att').innerHTML = d.rows.map(r => `<tr data-student="${r.student_id}"><td>${esc(r.nim)}</td><td>${esc(r.nama)}</td>
-        <td><select><option value="">- belum -</option>${STATUSES.map(s => `<option ${r.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
-        <td>${esc(r.via || '')}</td></tr>`).join('');
+      $('sessions').innerHTML = rows.map((s) => `
+        <tr class="${current && current.id === s.id ? 'selected' : ''}">
+          <td>${s.pertemuan_ke}<div class="only-sm muted small nowrap">${esc(s.tanggal)}</div></td><td class="nowrap hide-sm">${esc(s.tanggal)}</td><td>${badge(s.status === 'open' ? 'Terbuka' : 'Ditutup', s.status === 'open' ? 'ok' : '')}</td>
+          <td class="num">${s.tercatat}/${s.peserta}</td>
+          <td class="right"><button class="btn btn-sm" data-open="${s.id}">Buka</button></td></tr>`).join('')
+        || `<tr><td colspan="5" class="empty">${c ? 'Belum ada sesi. Klik "Buat sesi baru".' : 'Belum ada mata kuliah yang Anda ampu.'}</td></tr>`;
     }
 
     function showCode(c) {
+      clearInterval(countdown);
       $('codeBox').hidden = !c || !c.code;
       if (!c || !c.code) return;
       $('codeText').textContent = c.code;
-      $('codeExp').textContent = 'Berlaku sampai ' + new Date(c.code_expires_at).toLocaleTimeString('id-ID');
       $('qr').src = c.qr;
+      const exp = new Date(c.code_expires_at).getTime();
+      const tick = () => {
+        const left = Math.max(0, Math.round((exp - Date.now()) / 1000));
+        $('codeLeft').innerHTML = left
+          ? `Berlaku <b>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b> lagi`
+          : '<span style="color:var(--bad)">Kode kedaluwarsa. Buka kode baru.</span>';
+      };
+      tick();
+      countdown = setInterval(tick, 1000);
     }
 
-    function collect() {
-      return [...document.querySelectorAll('#att tr')]
-        .map(tr => ({ student_id: +tr.dataset.student, status: tr.querySelector('select').value }))
-        .filter(r => r.status);
+    async function openSession(id) {
+      const [d, detail] = await Promise.all([api('/attendance?session_id=' + id), api('/sessions/' + id)]);
+      current = d.session;
+      const closed = d.session.status === 'closed';
+      $('attBox').hidden = false;
+      $('attTitle').textContent = `Pertemuan ${d.session.pertemuan_ke} - ${closed ? 'ditutup' : 'terbuka'}`;
+      $('close').disabled = closed;
+      $('codeSection').hidden = closed;
+      showCode(closed ? null : detail);
+      $('att').innerHTML = d.rows.map((r) => `
+        <tr data-student="${r.student_id}"><td>${esc(r.nim)}</td><td>${esc(r.nama)}</td>
+        <td><select class="status-select"><option value="">Belum diisi</option>${STATUSES.map((s) => `<option ${r.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
+        <td class="hide-sm">${r.via ? (r.via === 'self' ? 'Mandiri' : 'Dosen') : ''}</td></tr>`).join('')
+        || '<tr><td colspan="4" class="empty">Belum ada peserta di kelas ini.</td></tr>';
+      await loadSessions();
     }
 
-    $('course').onchange = run(loadSessions);
-    $('newSession').onclick = run(async () => { await api('/sessions', 'POST', { course_id: +$('course').value }); await loadSessions(); });
-    $('sessions').onclick = run(async e => { if (e.target.dataset.open) await openSession(e.target.dataset.open); });
-    $('openCode').onclick = run(async () => {
-      showCode(await api('/sessions/' + currentSession.id, 'PATCH', { action: 'code', minutes: +$('minutes').value }));
+    const collect = () => [...document.querySelectorAll('#att tr[data-student]')]
+      .map((tr) => ({ student_id: +tr.dataset.student, status: tr.querySelector('select').value }))
+      .filter((r) => r.status);
+
+    $('course').onchange = () => { current = null; $('attBox').hidden = true; act(null, loadSessions); };
+    $('newSession').onclick = (e) => act(e.currentTarget, async () => {
+      await api('/sessions', { method: 'POST', body: { course_id: +$('course').value } });
+      toast('Sesi baru dibuat', 'ok'); await loadSessions();
     });
-    $('offCode').onclick = run(async () => {
-      await api('/sessions/' + currentSession.id, 'PATCH', { action: 'code-off' }); showCode(null);
-    });
-    $('markAll').onclick = () => document.querySelectorAll('#att select').forEach(s => s.value = 'Hadir');
-    $('save').onclick = run(async () => {
+    $('sessions').onclick = (e) => { const id = e.target.dataset.open; if (id) act(e.target, () => openSession(id)); };
+    $('markAll').onclick = () => document.querySelectorAll('#att select').forEach((s) => (s.value = 'Hadir'));
+    $('save').onclick = (e) => act(e.currentTarget, async () => {
       const records = collect();
       if (!records.length) throw new Error('Belum ada status yang dipilih');
-      await api('/attendance', 'POST', { session_id: currentSession.id, records });
-      await openSession(currentSession.id); await loadSessions();
+      await api('/attendance', { method: 'POST', body: { session_id: current.id, records } });
+      toast('Absensi disimpan', 'ok'); await openSession(current.id);
     });
-    $('close').onclick = run(async () => {
+    $('close').onclick = (e) => act(e.currentTarget, async () => {
       if (!confirm('Tutup sesi? Yang belum diisi akan ditandai Alpha.')) return;
-      await api('/sessions/' + currentSession.id, 'PATCH', { action: 'close' });
-      await openSession(currentSession.id); await loadSessions();
+      const r = await api('/sessions/' + current.id, { method: 'PATCH', body: { action: 'close' } });
+      toast(`Sesi ditutup (${r.ditandai_alpha} ditandai Alpha)`, 'ok'); await openSession(current.id);
+    });
+    $('openCode').onclick = (e) => act(e.currentTarget, async () => {
+      showCode(await api('/sessions/' + current.id, { method: 'PATCH', body: { action: 'code', minutes: +$('minutes').value } }));
+    });
+    $('offCode').onclick = (e) => act(e.currentTarget, async () => {
+      await api('/sessions/' + current.id, { method: 'PATCH', body: { action: 'code-off' } }); showCode(null);
     });
 
-    run(async () => {
-      const me = await api('/auth/me');
-      if (!['dosen', 'admin'].includes(me.user.role)) { location.href = '/'; return; }
-      const courses = await api('/courses');
-      $('course').innerHTML = courses.map(c => `<option value="${c.id}">${esc(c.kode)} - ${esc(c.nama)}</option>`).join('');
-      await loadSessions();
-    })();
+    const courses = await api('/courses');
+    $('course').innerHTML = courses.map((c) => `<option value="${c.id}">${esc(c.kode)} - ${esc(c.nama)}</option>`).join('');
+    await loadSessions();
   </script>
 </body>
 </html>

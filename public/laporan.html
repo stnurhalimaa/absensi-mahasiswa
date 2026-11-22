@@ -1,71 +1,87 @@
 <!doctype html>
 <html lang="id">
-<head><meta charset="utf-8"><title>Laporan - Absensi</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Laporan - Absensi</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
 <body>
-  <p><a href="/">&larr; Beranda</a></p>
-  <h1>Laporan Rekap Kehadiran</h1>
-  <p id="msg" style="color:red"></p>
-  <select id="course"></select>
-  <button id="csv">Unduh CSV</button>
-  <p id="ringkas"></p>
+  <main class="container stack">
+    <div class="page-head"><div><h1>Laporan kehadiran</h1><p id="sub">Rekap per mahasiswa dan tren per pertemuan.</p></div></div>
 
-  <h3>Rekap per mahasiswa</h3>
-  <table border="1" cellpadding="4">
-    <thead><tr><th>NIM</th><th>Nama</th><th>Hadir</th><th>Izin</th><th>Sakit</th><th>Alpha</th><th>% Hadir</th><th></th></tr></thead>
-    <tbody id="rows"></tbody>
-  </table>
+    <section class="card">
+      <div class="row">
+        <div class="field grow"><label for="course">Mata kuliah</label><select id="course"></select></div>
+        <button class="btn" id="csv" style="align-self:end">Unduh CSV</button>
+      </div>
+    </section>
 
-  <h3>Grafik</h3>
-  <div style="max-width:700px"><canvas id="cPersen"></canvas></div>
-  <div style="max-width:700px"><canvas id="cTren"></canvas></div>
+    <section class="grid" id="tiles"></section>
 
-  <script>
-    const $ = id => document.getElementById(id);
-    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    const headers = () => ({ Authorization: 'Bearer ' + localStorage.getItem('token') });
-    async function api(path) {
-      const res = await fetch('/api' + path, { headers: headers() });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Request gagal');
-      return data;
-    }
-    const run = fn => async (...a) => { $('msg').textContent = ''; try { await fn(...a); } catch (e) { $('msg').textContent = e.message; } };
+    <section>
+      <div class="table-wrap"><table>
+        <thead><tr><th>NIM</th><th>Nama</th><th class="num">Hadir</th><th class="num">Izin</th><th class="num">Sakit</th><th class="num">Alpha</th><th style="min-width:170px">% Hadir</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+    </section>
+
+    <section class="grid two">
+      <div class="card"><h2>Kehadiran per mahasiswa</h2><div class="chart-box"><canvas id="cPersen"></canvas></div></div>
+      <div class="card"><h2>Tren per pertemuan</h2><div class="chart-box"><canvas id="cTren"></canvas></div></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { api, guard, esc, percentBar, toast, act, cssVar, chartTheme } from '/js/app.js';
+    await guard(['dosen', 'admin']);
+    const $ = (id) => document.getElementById(id);
     let charts = [];
 
-    const load = run(async () => {
+    const tile = (n, l, kind = '') => `<div class="card stat ${kind}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+
+    async function load() {
       const id = $('course').value;
-      if (!id) return;
+      if (!id) { $('rows').innerHTML = '<tr><td colspan="7" class="empty">Belum ada mata kuliah.</td></tr>'; return; }
       const d = await api('/reports/course?course_id=' + id);
-      $('ringkas').textContent = `${d.course.kode} - ${d.course.nama}: ${d.total_pertemuan} pertemuan terhitung. Merah = di bawah ${d.ambang}%.`;
-      $('rows').innerHTML = d.mahasiswa.map(m => `<tr><td>${esc(m.nim)}</td><td>${esc(m.nama)}</td><td>${m.hadir}</td><td>${m.izin}</td><td>${m.sakit}</td><td>${m.alpha}</td>
-        <td style="${m.berisiko ? 'color:red' : ''}"><b>${m.persen ?? '-'}</b></td><td>${m.berisiko ? 'berisiko' : ''}</td></tr>`).join('');
-      charts.forEach(c => c.destroy());
+      const withData = d.mahasiswa.filter((m) => m.persen !== null);
+      const avg = withData.length ? Math.round(withData.reduce((a, m) => a + m.persen, 0) / withData.length * 10) / 10 : null;
+      const risk = d.mahasiswa.filter((m) => m.berisiko).length;
+      $('tiles').innerHTML = tile(d.total_pertemuan, 'Pertemuan terhitung') + tile(d.mahasiswa.length, 'Peserta')
+        + tile(avg === null ? '-' : avg + '%', 'Rata-rata kehadiran') + tile(risk, `Berisiko (di bawah ${d.ambang}%)`, risk ? 'bad' : 'ok');
+      $('rows').innerHTML = d.mahasiswa.map((m) => `<tr><td>${esc(m.nim)}</td><td>${esc(m.nama)}</td>
+        <td class="num">${m.hadir}</td><td class="num">${m.izin}</td><td class="num">${m.sakit}</td><td class="num">${m.alpha}</td>
+        <td>${percentBar(m.persen, m.berisiko)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Belum ada peserta.</td></tr>';
+
+      charts.forEach((c) => c.destroy());
+      chartTheme();
+      const accent = cssVar('--accent'), muted = cssVar('--muted');
       charts = [
         new Chart($('cPersen'), { type: 'bar',
-          data: { labels: d.mahasiswa.map(m => m.nim), datasets: [{ label: '% Hadir', data: d.mahasiswa.map(m => m.persen ?? 0) }] },
-          options: { scales: { y: { min: 0, max: 100 } }, plugins: { title: { display: true, text: 'Persentase kehadiran per mahasiswa' } } } }),
+          data: { labels: d.mahasiswa.map((m) => m.nim), datasets: [{ label: '% hadir', data: d.mahasiswa.map((m) => m.persen ?? 0), backgroundColor: d.mahasiswa.map((m) => (m.berisiko ? cssVar('--bad') : accent)), borderRadius: 6 }] },
+          options: { scales: { y: { min: 0, max: 100 } }, plugins: { legend: { display: false } } } }),
         new Chart($('cTren'), { type: 'line',
-          data: { labels: d.tren.map(t => 'P' + t.pertemuan_ke), datasets: [{ label: 'Hadir', data: d.tren.map(t => t.hadir) }, { label: 'Peserta', data: d.tren.map(t => t.peserta), borderDash: [5, 5] }] },
-          options: { scales: { y: { beginAtZero: true } }, plugins: { title: { display: true, text: 'Tren kehadiran per pertemuan' } } } }),
+          data: { labels: d.tren.map((t) => 'P' + t.pertemuan_ke), datasets: [
+            { label: 'Hadir', data: d.tren.map((t) => t.hadir), borderColor: accent, backgroundColor: accent, tension: .25 },
+            { label: 'Peserta', data: d.tren.map((t) => t.peserta), borderColor: muted, borderDash: [5, 5], pointRadius: 0 }] },
+          options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } }),
       ];
-    });
+    }
 
-    $('course').onchange = load;
-    $('csv').onclick = run(async () => {
-      const res = await fetch('/api/reports/course?format=csv&course_id=' + $('course').value, { headers: headers() });
-      if (!res.ok) throw new Error((await res.json()).error || 'Gagal mengunduh');
-      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: 'rekap-' + $('course').selectedOptions[0].text.split(' ')[0] + '.csv' });
+    $('course').onchange = () => act(null, load);
+    $('csv').onclick = (e) => act(e.currentTarget, async () => {
+      const res = await api('/reports/course?format=csv&course_id=' + $('course').value, { raw: true });
+      const kode = $('course').selectedOptions[0].text.split(' ')[0];
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: `rekap-${kode}.csv` });
       a.click(); URL.revokeObjectURL(a.href);
+      toast('CSV diunduh', 'ok');
     });
 
-    run(async () => {
-      const me = await api('/auth/me');
-      if (!['dosen', 'admin'].includes(me.user.role)) { location.href = '/'; return; }
-      const courses = await api('/courses');
-      $('course').innerHTML = courses.map(c => `<option value="${c.id}">${esc(c.kode)} - ${esc(c.nama)}</option>`).join('');
-      await load();
-    })();
+    const courses = await api('/courses');
+    $('course').innerHTML = courses.map((c) => `<option value="${c.id}">${esc(c.kode)} - ${esc(c.nama)}</option>`).join('');
+    await act(null, load);
   </script>
 </body>
 </html>

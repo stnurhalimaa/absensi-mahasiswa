@@ -46,7 +46,7 @@ Diagram lengkap, alur, dan ERD: [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md).
 ## Teknologi
 
 Netlify (hosting + Functions + Scheduled Functions), Node.js/TypeScript, PostgreSQL (Supabase),
-Google Sheets API (Service Account), Telegram Bot API. Frontend: HTML polos (desain menyusul).
+Google Sheets API (Service Account), Telegram Bot API. Frontend: HTML + CSS + JavaScript murni (tanpa build step). Tampilan sementara, mudah diganti dengan desain final.
 
 ## Menjalankan lokal
 
@@ -74,6 +74,16 @@ Akun demo (password `password123`): `admin@`, `dosen@`, `mahasiswa@absensi.local
 Catatan: Scheduled Function (sync tiap menit) hanya aktif di situs yang sudah di-deploy. Saat lokal, gunakan
 tombol **Sync sekarang** di halaman Status Sync.
 
+## Mengganti tampilan (UI)
+
+Semua logika ada di backend `/api/*`; halaman hanya memanggil API itu, jadi tampilan bisa diganti tanpa menyentuh backend.
+
+- **Warna, ukuran, mode gelap:** ubah *design tokens* di bagian atas [public/css/app.css](public/css/app.css) (`:root { --accent: ...; }`).
+- **Komponen** (tombol, tabel, kartu, badge, tab): kelas CSS di berkas yang sama.
+- **Navigasi per peran dan helper** (`api`, `guard`, `toast`, `badge`): [public/js/app.js](public/js/app.js).
+- **Isi tiap halaman:** satu berkas HTML per halaman di [public/](public/), logikanya di blok `<script type="module">` di bawahnya.
+- Yang perlu dijaga saat mengganti markup: atribut `id` dan `data-*` yang dipakai skrip halaman.
+
 ## Deploy dan demo
 
 - Deploy ke Netlify: [docs/DEPLOY.md](docs/DEPLOY.md)
@@ -86,7 +96,7 @@ netlify/functions/   endpoint API + fungsi terjadwal (sync-scheduled)
 lib/                 db, auth, http, attendance (outbox), sync (worker), sheets, alert, sessionCode
 db/schema.sql        skema database
 scripts/             migrate, seed, create-admin, remove-demo
-public/              halaman HTML
+public/              halaman HTML; css/app.css (design tokens + komponen), js/app.js (API client, navigasi, toast)
 docs/                arsitektur, setup, deploy, demo
 ```
 
