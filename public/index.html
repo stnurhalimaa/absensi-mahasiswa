@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><title>Absensi</title></head>
+<body>
+  <h1>Sistem Absensi + Sinkronisasi Google Sheets</h1>
+  <p>Fase 0: setup. Status sistem:</p>
+  <pre id="out">memuat...</pre>
+  <script>
+    fetch('/api/health').then(r => r.json()).then(j => out.textContent = JSON.stringify(j, null, 2))
+      .catch(e => out.textContent = 'error: ' + e);
+  </script>
+</body>
+</html>

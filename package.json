@@ -1,0 +1,29 @@
+{
+  "name": "absensi-sinkron-sheets",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sistem Informasi Absensi Berbasis Web dengan sinkronisasi otomatis ke Google Spreadsheet",
+  "type": "module",
+  "scripts": {
+    "dev": "netlify dev",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "node --env-file=.env scripts/migrate.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "googleapis": "^190.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@netlify/functions": "^6.1.1",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "netlify-cli": "^27.20.1",
+    "typescript": "^5.9.3"
+  }
+}
