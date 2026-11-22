@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Riwayat - Absensi</title></head>
+<body>
+  <p><a href="/">&larr; Beranda</a></p>
+  <h1>Riwayat Kehadiran Saya</h1>
+  <p id="msg" style="color:red"></p>
+  <p id="who"></p>
+
+  <h3>Rekap per mata kuliah</h3>
+  <table border="1" cellpadding="4">
+    <thead><tr><th>Mata kuliah</th><th>Hadir</th><th>Izin</th><th>Sakit</th><th>Alpha</th><th>Pertemuan</th><th>% Hadir</th></tr></thead>
+    <tbody id="rekap"></tbody>
+  </table>
+
+  <h3>Riwayat</h3>
+  <table border="1" cellpadding="4">
+    <thead><tr><th>Mata kuliah</th><th>Pertemuan</th><th>Tanggal</th><th>Status</th><th>Via</th></tr></thead>
+    <tbody id="riwayat"></tbody>
+  </table>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    fetch('/api/reports/me', { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } })
+      .then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Gagal memuat'); return d; })
+      .then(d => {
+        $('who').textContent = `${d.mahasiswa.nim} - ${d.mahasiswa.nama}. Merah = di bawah ${d.ambang}%.`;
+        $('rekap').innerHTML = d.matkul.map(m => `<tr><td>${esc(m.kode)} - ${esc(m.nama)}</td><td>${m.hadir}</td><td>${m.izin}</td><td>${m.sakit}</td><td>${m.alpha}</td>
+          <td>${m.total}</td><td style="${m.berisiko ? 'color:red' : ''}"><b>${m.persen ?? '-'}</b></td></tr>`).join('');
+        $('riwayat').innerHTML = d.riwayat.map(r => `<tr><td>${esc(r.kode)}</td><td>${r.pertemuan_ke}</td><td>${esc(r.tanggal)}</td><td>${esc(r.status)}</td><td>${esc(r.via)}</td></tr>`).join('');
+      })
+      .catch(e => { $('msg').textContent = e.message; if (e.message.includes('login') || e.message.includes('Token')) location.href = '/?next=/riwayat.html'; });
+  </script>
+</body>
+</html>

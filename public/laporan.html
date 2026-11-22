@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><title>Laporan - Absensi</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script></head>
+<body>
+  <p><a href="/">&larr; Beranda</a></p>
+  <h1>Laporan Rekap Kehadiran</h1>
+  <p id="msg" style="color:red"></p>
+  <select id="course"></select>
+  <button id="csv">Unduh CSV</button>
+  <p id="ringkas"></p>
+
+  <h3>Rekap per mahasiswa</h3>
+  <table border="1" cellpadding="4">
+    <thead><tr><th>NIM</th><th>Nama</th><th>Hadir</th><th>Izin</th><th>Sakit</th><th>Alpha</th><th>% Hadir</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <h3>Grafik</h3>
+  <div style="max-width:700px"><canvas id="cPersen"></canvas></div>
+  <div style="max-width:700px"><canvas id="cTren"></canvas></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const headers = () => ({ Authorization: 'Bearer ' + localStorage.getItem('token') });
+    async function api(path) {
+      const res = await fetch('/api' + path, { headers: headers() });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request gagal');
+      return data;
+    }
+    const run = fn => async (...a) => { $('msg').textContent = ''; try { await fn(...a); } catch (e) { $('msg').textContent = e.message; } };
+    let charts = [];
+
+    const load = run(async () => {
+      const id = $('course').value;
+      if (!id) return;
+      const d = await api('/reports/course?course_id=' + id);
+      $('ringkas').textContent = `${d.course.kode} - ${d.course.nama}: ${d.total_pertemuan} pertemuan terhitung. Merah = di bawah ${d.ambang}%.`;
+      $('rows').innerHTML = d.mahasiswa.map(m => `<tr><td>${esc(m.nim)}</td><td>${esc(m.nama)}</td><td>${m.hadir}</td><td>${m.izin}</td><td>${m.sakit}</td><td>${m.alpha}</td>
+        <td style="${m.berisiko ? 'color:red' : ''}"><b>${m.persen ?? '-'}</b></td><td>${m.berisiko ? 'berisiko' : ''}</td></tr>`).join('');
+      charts.forEach(c => c.destroy());
+      charts = [
+        new Chart($('cPersen'), { type: 'bar',
+          data: { labels: d.mahasiswa.map(m => m.nim), datasets: [{ label: '% Hadir', data: d.mahasiswa.map(m => m.persen ?? 0) }] },
+          options: { scales: { y: { min: 0, max: 100 } }, plugins: { title: { display: true, text: 'Persentase kehadiran per mahasiswa' } } } }),
+        new Chart($('cTren'), { type: 'line',
+          data: { labels: d.tren.map(t => 'P' + t.pertemuan_ke), datasets: [{ label: 'Hadir', data: d.tren.map(t => t.hadir) }, { label: 'Peserta', data: d.tren.map(t => t.peserta), borderDash: [5, 5] }] },
+          options: { scales: { y: { beginAtZero: true } }, plugins: { title: { display: true, text: 'Tren kehadiran per pertemuan' } } } }),
+      ];
+    });
+
+    $('course').onchange = load;
+    $('csv').onclick = run(async () => {
+      const res = await fetch('/api/reports/course?format=csv&course_id=' + $('course').value, { headers: headers() });
+      if (!res.ok) throw new Error((await res.json()).error || 'Gagal mengunduh');
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: 'rekap-' + $('course').selectedOptions[0].text.split(' ')[0] + '.csv' });
+      a.click(); URL.revokeObjectURL(a.href);
+    });
+
+    run(async () => {
+      const me = await api('/auth/me');
+      if (!['dosen', 'admin'].includes(me.user.role)) { location.href = '/'; return; }
+      const courses = await api('/courses');
+      $('course').innerHTML = courses.map(c => `<option value="${c.id}">${esc(c.kode)} - ${esc(c.nama)}</option>`).join('');
+      await load();
+    })();
+  </script>
+</body>
+</html>

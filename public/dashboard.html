@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><title>Dashboard - Absensi</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script></head>
+<body>
+  <p><a href="/">&larr; Beranda</a></p>
+  <h1>Dashboard Admin</h1>
+  <p id="msg" style="color:red"></p>
+  <p id="tot"></p>
+
+  <div style="max-width:700px"><canvas id="cRata"></canvas></div>
+  <div style="max-width:320px"><canvas id="cSync"></canvas></div>
+
+  <h3>Mahasiswa berisiko (di bawah <span id="ambang"></span>%)</h3>
+  <table border="1" cellpadding="4">
+    <thead><tr><th>Mata kuliah</th><th>NIM</th><th>Nama</th><th>Hadir</th><th>Pertemuan</th><th>%</th></tr></thead>
+    <tbody id="risiko"></tbody>
+  </table>
+  <p><a href="/sync.html">Detail status sinkronisasi &rarr;</a></p>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    fetch('/api/reports/overview', { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } })
+      .then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Gagal memuat'); return d; })
+      .then(d => {
+        $('tot').textContent = `${d.total.mahasiswa} mahasiswa, ${d.total.matkul} mata kuliah, ${d.total.sesi} sesi, ${d.total.absensi} catatan absensi`;
+        $('ambang').textContent = d.ambang;
+        new Chart($('cRata'), { type: 'bar',
+          data: { labels: d.per_matkul.map(m => m.kode), datasets: [{ label: 'Rata-rata % hadir', data: d.per_matkul.map(m => m.rata_rata) }] },
+          options: { scales: { y: { min: 0, max: 100 } }, plugins: { title: { display: true, text: 'Rata-rata kehadiran per mata kuliah' } } } });
+        new Chart($('cSync'), { type: 'doughnut',
+          data: { labels: ['Berhasil', 'Pending', 'Gagal'], datasets: [{ data: [d.sync.synced, d.sync.pending, d.sync.failed] }] },
+          options: { plugins: { title: { display: true, text: 'Status sinkronisasi Sheets' } } } });
+        $('risiko').innerHTML = d.berisiko.map(r => `<tr><td>${esc(r.kode)}</td><td>${esc(r.nim)}</td><td>${esc(r.nama)}</td><td>${r.hadir}</td><td>${r.total}</td><td style="color:red"><b>${r.persen}</b></td></tr>`).join('') || '<tr><td colspan="6">Tidak ada</td></tr>';
+      })
+      .catch(e => { $('msg').textContent = e.message; if (/login|Token|akses/.test(e.message)) location.href = '/'; });
+  </script>
+</body>
+</html>
