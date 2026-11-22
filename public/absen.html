@@ -9,14 +9,24 @@
 </head>
 <body>
   <main class="container narrow stack">
-    <div class="page-head"><div><h1>Absen dengan kode</h1><p>Masukkan kode 6 karakter dari dosen, atau scan QR yang ditampilkan.</p></div></div>
+    <div class="page-head"><div><h1>Absen</h1><p>Scan QR yang ditampilkan dosen, atau masukkan kode 6 karakter.</p></div></div>
+    <section class="card stack" id="scanCard">
+      <div id="scanBox" hidden style="position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:1/1;max-width:360px;margin:0 auto;width:100%">
+        <video id="cam" playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+        <div style="position:absolute;inset:18%;border:3px solid #fff;border-radius:16px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none"></div>
+      </div>
+      <p id="scanHint" class="muted" style="text-align:center;margin:0" hidden>Arahkan kamera ke QR dari dosen.</p>
+      <button type="button" class="btn btn-primary btn-block" id="scanBtn">Scan QR dengan kamera</button>
+    </section>
     <form class="card stack" id="f">
+      <label for="code" class="muted">Atau masukkan kode manual</label>
       <input id="code" class="code-in" placeholder="••••••" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Kode absen" required>
       <button class="btn btn-primary btn-block" id="go">Absen</button>
     </form>
     <div id="result"></div>
   </main>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
   <script type="module">
     import { api, guard, esc, act } from '/js/app.js';
     await guard(['mahasiswa']);
@@ -25,20 +35,100 @@
     if (preset) code.value = preset.toUpperCase().slice(0, 6);
     code.focus();
 
+    async function submitCode(value) {
+      result.innerHTML = '';
+      try {
+        const r = await api('/checkin', { method: 'POST', body: { code: value } });
+        code.value = '';
+        result.innerHTML = `<div class="alert ok"><b>Berhasil absen.</b><br>${esc(r.matkul)}, pertemuan ${r.pertemuan_ke}: ${esc(r.status)}.
+          <a href="/riwayat.html">Lihat riwayat</a></div>`;
+        return true;
+      } catch (ex) {
+        result.innerHTML = `<div class="alert bad">${esc(ex.message)}</div>`;
+        return false;
+      }
+    }
+
     document.getElementById('f').onsubmit = (e) => {
       e.preventDefault();
-      act(document.getElementById('go'), async () => {
-        result.innerHTML = '';
-        try {
-          const r = await api('/checkin', { method: 'POST', body: { code: code.value } });
-          code.value = '';
-          result.innerHTML = `<div class="alert ok"><b>Berhasil absen.</b><br>${esc(r.matkul)}, pertemuan ${r.pertemuan_ke}: ${esc(r.status)}.
-            <a href="/riwayat.html">Lihat riwayat</a></div>`;
-        } catch (ex) {
-          result.innerHTML = `<div class="alert bad">${esc(ex.message)}</div>`;
-        }
-      });
+      act(document.getElementById('go'), () => submitCode(code.value));
     };
+
+    // ---- Scan QR dengan kamera ----
+    const box = document.getElementById('scanBox'), video = document.getElementById('cam');
+    const hint = document.getElementById('scanHint'), btn = document.getElementById('scanBtn');
+    let stream = null, scanning = false, busy = false;
+
+    // Isi QR = URL ".../absen.html?code=XXXXXX"; terima juga kode polos 6 karakter
+    function extractCode(text) {
+      try { const c = new URL(text).searchParams.get('code'); if (c) return c.toUpperCase().slice(0, 6); } catch {}
+      const t = String(text).trim().toUpperCase();
+      return /^[A-Z0-9]{6}$/.test(t) ? t : null;
+    }
+
+    function stopScan() {
+      scanning = false;
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      stream = null; video.srcObject = null;
+      box.hidden = true; hint.hidden = true; btn.textContent = 'Scan QR dengan kamera';
+    }
+
+    async function startScan() {
+      result.innerHTML = '';
+      if (!navigator.mediaDevices?.getUserMedia) {
+        result.innerHTML = '<div class="alert bad">Kamera tidak tersedia di browser ini (butuh HTTPS). Gunakan kode manual.</div>';
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      } catch {
+        result.innerHTML = '<div class="alert bad">Izin kamera ditolak atau kamera tidak ditemukan. Izinkan kamera di browser, atau gunakan kode manual.</div>';
+        return;
+      }
+      video.srcObject = stream;
+      await video.play();
+      box.hidden = false; hint.hidden = false; btn.textContent = 'Tutup kamera';
+      scanning = true;
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const detector = 'BarcodeDetector' in window ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+
+      const tick = async () => {
+        if (!scanning) return;
+        if (!busy && video.readyState >= 2 && video.videoWidth) {
+          let text = null;
+          try {
+            if (detector) {
+              const found = await detector.detect(video);
+              text = found[0]?.rawValue ?? null;
+            } else if (window.jsQR) {
+              canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+              ctx.drawImage(video, 0, 0);
+              const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              text = window.jsQR(img.data, img.width, img.height)?.data ?? null;
+            }
+          } catch {}
+          const found = text && extractCode(text);
+          if (found) {
+            busy = true;
+            stopScan();
+            code.value = found;
+            await submitCode(found);
+            busy = false;
+            return;
+          }
+        }
+        setTimeout(tick, 150);
+      };
+      tick();
+    }
+
+    btn.onclick = () => (scanning ? stopScan() : startScan());
+    window.addEventListener('pagehide', stopScan);
+
+    // Dibuka dari link QR (kamera bawaan HP): langsung absen
+    if (preset && /^[A-Z0-9]{6}$/.test(code.value)) submitCode(code.value);
   </script>
 </body>
 </html>
