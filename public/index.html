@@ -3,11 +3,76 @@
 <head><meta charset="utf-8"><title>Absensi</title></head>
 <body>
   <h1>Sistem Absensi + Sinkronisasi Google Sheets</h1>
-  <p>Fase 0: setup. Status sistem:</p>
-  <pre id="out">memuat...</pre>
+
+  <div id="loginBox">
+    <h2>Login</h2>
+    <form id="loginForm">
+      <p><input id="email" type="email" placeholder="email" required></p>
+      <p><input id="password" type="password" placeholder="password" required></p>
+      <button>Masuk</button>
+    </form>
+    <p id="msg" style="color:red"></p>
+  </div>
+
+  <div id="appBox" hidden>
+    <p>Login sebagai <b id="who"></b> (<span id="role"></span>)</p>
+    <button id="logout">Logout</button>
+    <h3>Menu</h3>
+    <ul id="menu"></ul>
+  </div>
+
+  <h3>Status sistem</h3>
+  <pre id="health">memuat...</pre>
+
   <script>
-    fetch('/api/health').then(r => r.json()).then(j => out.textContent = JSON.stringify(j, null, 2))
-      .catch(e => out.textContent = 'error: ' + e);
+    const $ = id => document.getElementById(id);
+    const MENU = {
+      admin: ['Kelola mahasiswa', 'Kelola mata kuliah', 'Status sync'],
+      dosen: ['Sesi pertemuan', 'Input absensi', 'Rekap'],
+      mahasiswa: ['Absen dengan kode', 'Riwayat kehadiran'],
+    };
+
+    async function api(path, opts = {}) {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api' + path, {
+        ...opts,
+        headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request gagal');
+      return data;
+    }
+
+    function show(user) {
+      $('loginBox').hidden = !!user;
+      $('appBox').hidden = !user;
+      if (!user) return;
+      $('who').textContent = user.nama;
+      $('role').textContent = user.role;
+      $('menu').innerHTML = MENU[user.role].map(m => '<li>' + m + ' (belum tersedia)</li>').join('');
+    }
+
+    $('loginForm').onsubmit = async e => {
+      e.preventDefault();
+      $('msg').textContent = '';
+      try {
+        const { token, user } = await api('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email: $('email').value, password: $('password').value }),
+        });
+        localStorage.setItem('token', token);
+        show(user);
+      } catch (err) { $('msg').textContent = err.message; }
+    };
+
+    $('logout').onclick = () => { localStorage.removeItem('token'); show(null); };
+
+    (async () => {
+      if (localStorage.getItem('token')) {
+        try { show((await api('/auth/me')).user); } catch { localStorage.removeItem('token'); show(null); }
+      }
+      fetch('/api/health').then(r => r.json()).then(j => $('health').textContent = JSON.stringify(j, null, 2));
+    })();
   </script>
 </body>
 </html>
