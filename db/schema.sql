@@ -63,3 +63,11 @@ CREATE TABLE IF NOT EXISTS sync_queue (
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_sync_pending ON sync_queue (status, next_retry_at);
+
+-- Pembatasan percobaan login (serverless tidak punya memori bersama, jadi disimpan di DB)
+CREATE TABLE IF NOT EXISTS login_attempts (
+  key          TEXT PRIMARY KEY,           -- "ip|email"
+  attempts     INT NOT NULL DEFAULT 0,
+  first_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  locked_until TIMESTAMPTZ
+);

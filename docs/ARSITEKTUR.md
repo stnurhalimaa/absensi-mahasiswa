@@ -13,7 +13,7 @@ flowchart LR
   CRON[Scheduled Function<br/>tiap 1 menit] -->|ambil job pending| Q
   CRON -->|batch append/update| GS[Google Sheets API]
   GS --> SS[[Spreadsheet<br/>1 tab per matkul]]
-  CRON -.gagal > N kali.-> WH[Webhook Discord]
+  CRON -.gagal > N kali.-> TG[Telegram]
 ```
 
 ## Flow absen mandiri
@@ -78,4 +78,6 @@ Detail kolom: lihat `db/schema.sql`.
 | Retry + exponential backoff | 5s, 30s, 2m, 10m, ... |
 | Idempotency | Kunci `attendance_id` di tiap baris Sheets |
 | Batching / rate limiting | Worker mengirim per batch agar tidak kena kuota Google |
-| Monitoring & alerting | Halaman status sync + webhook |
+| Konkurensi worker | Lease + `FOR UPDATE SKIP LOCKED`; job tidak ditandai selesai bila data berubah saat dikirim |
+| Monitoring & alerting | Halaman Status Sync + notifikasi Telegram (sekali per kegagalan) |
+| Stateless server | Rate limit login disimpan di tabel `login_attempts` |
