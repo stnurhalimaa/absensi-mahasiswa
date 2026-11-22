@@ -1,5 +1,6 @@
 import { db } from './db';
 import { tabName, upsertRows, type SheetRow } from './sheets';
+import { alertEnabled, sendAlert } from './alert';
 
 export interface SyncSummary {
   diproses: number;
@@ -75,7 +76,34 @@ export async function processQueue(limit = 100): Promise<SyncSummary> {
       }
     }
   }
+  await alertFailures();
   return summary;
+}
+
+// Kirim SATU ringkasan Telegram untuk semua job gagal yang belum diberitahukan.
+// Flag `alerted` ditandai hanya jika pesan benar-benar terkirim, jadi kalau Telegram sedang
+// bermasalah, pemberitahuan dicoba lagi di putaran berikutnya (tidak hilang, tidak spam).
+async function alertFailures() {
+  if (!alertEnabled()) return;
+  const { rows } = await db().query(
+    `SELECT q.id, q.attempts, q.last_error, c.kode, s.pertemuan_ke, st.nim
+     FROM sync_queue q
+     JOIN attendances a ON a.id = q.attendance_id
+     JOIN sessions s ON s.id = a.session_id
+     JOIN courses c ON c.id = s.course_id
+     JOIN students st ON st.id = a.student_id
+     WHERE q.status = 'failed' AND NOT q.alerted
+     ORDER BY q.id LIMIT 20`,
+  );
+  if (!rows.length) return;
+  const baris = rows.slice(0, 10).map((r) => `• ${r.kode} P${r.pertemuan_ke} ${r.nim}`).join('\n');
+  const text =
+    `⚠️ Sinkronisasi Google Sheets GAGAL (${rows.length} data)\n${baris}\n\n` +
+    `Penyebab terakhir: ${String(rows[0].last_error).slice(0, 200)}\n` +
+    `Setelah masalah diperbaiki, buka halaman Status Sync lalu klik "Coba lagi".`;
+  if (await sendAlert(text)) {
+    await db().query('UPDATE sync_queue SET alerted = true WHERE id = ANY($1::int[])', [rows.map((r) => r.id)]);
+  }
 }
 
 // Tandai synced HANYA jika absensi tidak berubah sejak dibaca. Jika dosen mengubahnya saat

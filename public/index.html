@@ -57,7 +57,7 @@
       $('menu').innerHTML = MENU[user.role].map(m => '<li>' + m + ' (belum tersedia)</li>').join('');
       if (user.role === 'mahasiswa') $('menu').innerHTML = '<li><a href="/absen.html">Absen dengan kode</a></li>' + $('menu').innerHTML.replace(/<li>Absen dengan kode[^]*?<\/li>/g, '');
       if (user.role === 'dosen') $('menu').innerHTML = '<li><a href="/dosen.html">Sesi pertemuan & input absensi</a></li>' + $('menu').innerHTML.replace(/<li>(Sesi pertemuan|Input absensi)[^]*?<\/li>/g, '');
-      if (user.role === 'admin') $('menu').innerHTML = '<li><a href="/admin.html">Data master (mahasiswa, matkul, dosen, enrollment)</a></li>' + $('menu').innerHTML.replace(/<li>Kelola[^]*?<\/li>/g, '');
+      if (user.role === 'admin') $('menu').innerHTML = '<li><a href="/sync.html">Status sinkronisasi Google Sheets</a></li><li><a href="/admin.html">Data master (mahasiswa, matkul, dosen, enrollment)</a></li>' + $('menu').innerHTML.replace(/<li>(Kelola|Status sync)[^]*?<\/li>/g, '');
     }
 
     $('loginForm').onsubmit = async e => {

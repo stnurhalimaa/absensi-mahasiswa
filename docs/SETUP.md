@@ -12,8 +12,11 @@
 4. Buat Spreadsheet kosong di Google Sheets, **Share** ke email service account sebagai **Editor**.
 5. ID spreadsheet ada di URL: `docs.google.com/spreadsheets/d/<ID>/edit`, isi ke `GOOGLE_SPREADSHEET_ID`.
 
-## 3. Webhook Discord (opsional)
-Server Settings > Integrations > Webhooks > New Webhook > Copy URL, isi ke `ALERT_WEBHOOK_URL`.
+## 3. Notifikasi Telegram (opsional)
+1. Di Telegram, chat **@BotFather**, kirim `/newbot`, ikuti langkahnya, lalu salin token ke `TELEGRAM_BOT_TOKEN`.
+2. Cari bot barumu, tekan **Start**, kirim pesan apa saja.
+3. Ambil chat id: buka `https://api.telegram.org/bot<TOKEN>/getUpdates`, cari `"chat":{"id":...}`, lalu isi `TELEGRAM_CHAT_ID`.
+   (Jangan bagikan URL itu, karena memuat token.)
 
 ## 4. Jalankan lokal
 ```
