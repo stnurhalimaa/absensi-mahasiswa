@@ -20,5 +20,19 @@ for (const [nama, email, role] of accounts) {
   );
   console.log(`${role.padEnd(10)} ${email}`);
 }
+// Data contoh: 1 mahasiswa (terhubung ke akun demo), 1 matkul milik dosen demo, 1 enrollment
+await client.query(
+  `INSERT INTO students (nim, nama, kelas, user_id)
+   SELECT 'D0000001', 'Mahasiswa Demo', 'A', id FROM users WHERE email = 'mahasiswa@absensi.local'
+   ON CONFLICT (nim) DO NOTHING`);
+await client.query(
+  `INSERT INTO courses (kode, nama, dosen_id)
+   SELECT 'SISTER', 'Sistem Terdistribusi', id FROM users WHERE email = 'dosen@absensi.local'
+   ON CONFLICT (kode) DO NOTHING`);
+await client.query(
+  `INSERT INTO enrollments (student_id, course_id)
+   SELECT s.id, c.id FROM students s, courses c WHERE s.nim = 'D0000001' AND c.kode = 'SISTER'
+   ON CONFLICT DO NOTHING`);
+console.log('Data contoh: mahasiswa D0000001, matkul SISTER (terdaftar)');
 await client.end();
 console.log(`Password semua akun: ${password}`);

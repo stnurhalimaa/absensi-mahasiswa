@@ -50,6 +50,7 @@
       $('who').textContent = user.nama;
       $('role').textContent = user.role;
       $('menu').innerHTML = MENU[user.role].map(m => '<li>' + m + ' (belum tersedia)</li>').join('');
+      if (user.role === 'admin') $('menu').innerHTML = '<li><a href="/admin.html">Data master (mahasiswa, matkul, dosen, enrollment)</a></li>' + $('menu').innerHTML.replace(/<li>Kelola[^]*?<\/li>/g, '');
     }
 
     $('loginForm').onsubmit = async e => {

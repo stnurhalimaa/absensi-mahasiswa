@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><title>Admin - Absensi</title></head>
+<body>
+  <p><a href="/">&larr; Beranda</a></p>
+  <h1>Admin: Data Master</h1>
+  <p id="msg" style="color:red"></p>
+
+  <h2>Akun Dosen</h2>
+  <form id="fDosen">
+    <input name="nama" placeholder="Nama" required>
+    <input name="email" type="email" placeholder="Email" required>
+    <input name="password" type="password" placeholder="Password (min 8)" required>
+    <button>Tambah dosen</button>
+  </form>
+  <ul id="dosenList"></ul>
+
+  <h2>Mahasiswa</h2>
+  <form id="fMhs">
+    <input name="nim" placeholder="NIM" required>
+    <input name="nama" placeholder="Nama" required>
+    <input name="kelas" placeholder="Kelas">
+    <input name="email" type="email" placeholder="Email login (opsional)">
+    <input name="password" type="password" placeholder="Password (opsional)">
+    <button>Tambah mahasiswa</button>
+  </form>
+  <table border="1" cellpadding="4"><thead><tr><th>NIM</th><th>Nama</th><th>Kelas</th><th>Akun</th><th></th></tr></thead><tbody id="mhsList"></tbody></table>
+
+  <h2>Mata Kuliah</h2>
+  <form id="fMk">
+    <input name="kode" placeholder="Kode" required>
+    <input name="nama" placeholder="Nama mata kuliah" required>
+    <select name="dosen_id"><option value="">- dosen -</option></select>
+    <button>Tambah mata kuliah</button>
+  </form>
+  <table border="1" cellpadding="4"><thead><tr><th>Kode</th><th>Nama</th><th>Dosen</th><th></th></tr></thead><tbody id="mkList"></tbody></table>
+
+  <h2>Enrollment (peserta kelas)</h2>
+  <select id="enrCourse"></select>
+  <select id="enrStudent"></select>
+  <button id="enrAdd">Daftarkan</button>
+  <table border="1" cellpadding="4"><thead><tr><th>NIM</th><th>Nama</th><th></th></tr></thead><tbody id="enrList"></tbody></table>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+    async function api(path, method = 'GET', body) {
+      const res = await fetch('/api' + path, {
+        method,
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('token') },
+        body: body && JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request gagal');
+      return data;
+    }
+    const run = fn => async (...a) => { $('msg').textContent = ''; try { await fn(...a); } catch (e) { $('msg').textContent = e.message; } };
+    const formData = f => Object.fromEntries(new FormData(f));
+
+    let dosen = [], mhs = [], mk = [];
+
+    async function load() {
+      [dosen, mhs, mk] = await Promise.all([api('/users?role=dosen'), api('/students'), api('/courses')]);
+      $('dosenList').innerHTML = dosen.map(d => `<li>${esc(d.nama)} (${esc(d.email)})</li>`).join('');
+      $('mhsList').innerHTML = mhs.map(s => `<tr><td>${esc(s.nim)}</td><td>${esc(s.nama)}</td><td>${esc(s.kelas)}</td><td>${esc(s.email || '-')}</td>
+        <td><button data-del-mhs="${s.id}">Hapus</button></td></tr>`).join('');
+      $('mkList').innerHTML = mk.map(c => `<tr><td>${esc(c.kode)}</td><td>${esc(c.nama)}</td><td>${esc(c.dosen_nama || '-')}</td>
+        <td><button data-del-mk="${c.id}">Hapus</button></td></tr>`).join('');
+      document.querySelector('#fMk [name=dosen_id]').innerHTML = '<option value="">- dosen -</option>' + dosen.map(d => `<option value="${d.id}">${esc(d.nama)}</option>`).join('');
+      const keep = $('enrCourse').value;
+      $('enrCourse').innerHTML = mk.map(c => `<option value="${c.id}">${esc(c.kode)} - ${esc(c.nama)}</option>`).join('');
+      if (keep) $('enrCourse').value = keep;
+      $('enrStudent').innerHTML = mhs.map(s => `<option value="${s.id}">${esc(s.nim)} - ${esc(s.nama)}</option>`).join('');
+      await loadEnr();
+    }
+
+    async function loadEnr() {
+      const c = $('enrCourse').value;
+      const rows = c ? await api('/enrollments?course_id=' + c) : [];
+      $('enrList').innerHTML = rows.map(s => `<tr><td>${esc(s.nim)}</td><td>${esc(s.nama)}</td>
+        <td><button data-del-enr="${s.id}">Keluarkan</button></td></tr>`).join('');
+    }
+
+    $('fDosen').onsubmit = run(async e => { e.preventDefault(); await api('/users', 'POST', { ...formData(e.target), role: 'dosen' }); e.target.reset(); await load(); });
+    $('fMhs').onsubmit = run(async e => { e.preventDefault(); await api('/students', 'POST', formData(e.target)); e.target.reset(); await load(); });
+    $('fMk').onsubmit = run(async e => { e.preventDefault(); await api('/courses', 'POST', formData(e.target)); e.target.reset(); await load(); });
+    $('enrCourse').onchange = run(loadEnr);
+    $('enrAdd').onclick = run(async () => { await api('/enrollments', 'POST', { course_id: +$('enrCourse').value, student_id: +$('enrStudent').value }); await loadEnr(); });
+    document.body.onclick = run(async e => {
+      const t = e.target.dataset;
+      if (t.delMhs && confirm('Hapus mahasiswa ini?')) { await api('/students/' + t.delMhs, 'DELETE'); await load(); }
+      if (t.delMk && confirm('Hapus mata kuliah ini?')) { await api('/courses/' + t.delMk, 'DELETE'); await load(); }
+      if (t.delEnr) { await api(`/enrollments?course_id=${$('enrCourse').value}&student_id=${t.delEnr}`, 'DELETE'); await loadEnr(); }
+    });
+
+    run(async () => {
+      const me = await api('/auth/me');
+      if (me.user.role !== 'admin') { location.href = '/'; return; }
+      await load();
+    })();
+  </script>
+</body>
+</html>
