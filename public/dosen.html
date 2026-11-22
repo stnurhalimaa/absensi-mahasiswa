@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><title>Dosen - Absensi</title></head>
+<body>
+  <p><a href="/">&larr; Beranda</a></p>
+  <h1>Dosen: Sesi & Absensi</h1>
+  <p id="msg" style="color:red"></p>
+
+  <h2>1. Pilih mata kuliah</h2>
+  <select id="course"></select>
+  <button id="newSession">Buat sesi pertemuan baru</button>
+
+  <h2>2. Sesi pertemuan</h2>
+  <table border="1" cellpadding="4">
+    <thead><tr><th>Pertemuan</th><th>Tanggal</th><th>Status</th><th>Tercatat</th><th></th></tr></thead>
+    <tbody id="sessions"></tbody>
+  </table>
+
+  <div id="attBox" hidden>
+    <h2>3. Absensi: <span id="attTitle"></span></h2>
+    <table border="1" cellpadding="4">
+      <thead><tr><th>NIM</th><th>Nama</th><th>Status</th><th>Via</th></tr></thead>
+      <tbody id="att"></tbody>
+    </table>
+    <p>
+      <button id="markAll">Semua Hadir</button>
+      <button id="save">Simpan</button>
+      <button id="close">Tutup sesi (yang belum diisi = Alpha)</button>
+    </p>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const STATUSES = ['Hadir', 'Izin', 'Sakit', 'Alpha'];
+    let currentSession = null;
+
+    async function api(path, method = 'GET', body) {
+      const res = await fetch('/api' + path, {
+        method,
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('token') },
+        body: body && JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request gagal');
+      return data;
+    }
+    const run = fn => async (...a) => { $('msg').textContent = ''; try { await fn(...a); } catch (e) { $('msg').textContent = e.message; } };
+
+    async function loadSessions() {
+      const c = $('course').value;
+      const rows = c ? await api('/sessions?course_id=' + c) : [];
+      $('sessions').innerHTML = rows.map(s => `<tr><td>${s.pertemuan_ke}</td><td>${esc(s.tanggal)}</td><td>${s.status}</td>
+        <td>${s.tercatat}/${s.peserta}</td><td><button data-open="${s.id}">Buka absensi</button></td></tr>`).join('');
+    }
+
+    async function openSession(id) {
+      const d = await api('/attendance?session_id=' + id);
+      currentSession = d.session;
+      $('attBox').hidden = false;
+      $('attTitle').textContent = `Pertemuan ${d.session.pertemuan_ke} (${d.session.status})`;
+      $('close').disabled = d.session.status === 'closed';
+      $('att').innerHTML = d.rows.map(r => `<tr data-student="${r.student_id}"><td>${esc(r.nim)}</td><td>${esc(r.nama)}</td>
+        <td><select><option value="">- belum -</option>${STATUSES.map(s => `<option ${r.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
+        <td>${esc(r.via || '')}</td></tr>`).join('');
+    }
+
+    function collect() {
+      return [...document.querySelectorAll('#att tr')]
+        .map(tr => ({ student_id: +tr.dataset.student, status: tr.querySelector('select').value }))
+        .filter(r => r.status);
+    }
+
+    $('course').onchange = run(loadSessions);
+    $('newSession').onclick = run(async () => { await api('/sessions', 'POST', { course_id: +$('course').value }); await loadSessions(); });
+    $('sessions').onclick = run(async e => { if (e.target.dataset.open) await openSession(e.target.dataset.open); });
+    $('markAll').onclick = () => document.querySelectorAll('#att select').forEach(s => s.value = 'Hadir');
+    $('save').onclick = run(async () => {
+      const records = collect();
+      if (!records.length) throw new Error('Belum ada status yang dipilih');
+      await api('/attendance', 'POST', { session_id: currentSession.id, records });
+      await openSession(currentSession.id); await loadSessions();
+    });
+    $('close').onclick = run(async () => {
+      if (!confirm('Tutup sesi? Yang belum diisi akan ditandai Alpha.')) return;
+      await api('/sessions/' + currentSession.id, 'PATCH', { action: 'close' });
+      await openSession(currentSession.id); await loadSessions();
+    });
+
+    run(async () => {
+      const me = await api('/auth/me');
+      if (!['dosen', 'admin'].includes(me.user.role)) { location.href = '/'; return; }
+      const courses = await api('/courses');
+      $('course').innerHTML = courses.map(c => `<option value="${c.id}">${esc(c.kode)} - ${esc(c.nama)}</option>`).join('');
+      await loadSessions();
+    })();
+  </script>
+</body>
+</html>

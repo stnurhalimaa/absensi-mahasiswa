@@ -50,6 +50,7 @@
       $('who').textContent = user.nama;
       $('role').textContent = user.role;
       $('menu').innerHTML = MENU[user.role].map(m => '<li>' + m + ' (belum tersedia)</li>').join('');
+      if (user.role === 'dosen') $('menu').innerHTML = '<li><a href="/dosen.html">Sesi pertemuan & input absensi</a></li>' + $('menu').innerHTML.replace(/<li>(Sesi pertemuan|Input absensi)[^]*?<\/li>/g, '');
       if (user.role === 'admin') $('menu').innerHTML = '<li><a href="/admin.html">Data master (mahasiswa, matkul, dosen, enrollment)</a></li>' + $('menu').innerHTML.replace(/<li>Kelola[^]*?<\/li>/g, '');
     }
 
