@@ -47,12 +47,35 @@ export async function upsertAttendance(
     [sessionId, studentId, status, via],
   );
   const id: number = r.rows[0].id;
-  // Jangan menumpuk job: kalau sudah ada job pending untuk absensi ini, cukup satu.
+  await enqueueSync(c, id);
+  return id;
+}
+
+// Jangan menumpuk job: kalau sudah ada job pending untuk absensi ini, cukup satu.
+async function enqueueSync(c: pg.PoolClient, attendanceId: number) {
   await c.query(
     `INSERT INTO sync_queue (attendance_id)
      SELECT $1::int WHERE NOT EXISTS
        (SELECT 1 FROM sync_queue WHERE attendance_id = $1::int AND status = 'pending')`,
-    [id],
+    [attendanceId],
   );
-  return id;
+}
+
+// Absen mandiri: hanya menyimpan jika belum ada catatan (tidak menimpa keputusan dosen).
+// Mengembalikan null jika sudah ada catatan.
+export async function insertSelfAttendance(
+  c: pg.PoolClient,
+  sessionId: number,
+  studentId: number,
+): Promise<number | null> {
+  const r = await c.query(
+    `INSERT INTO attendances (session_id, student_id, status, via)
+     VALUES ($1,$2,'Hadir','self')
+     ON CONFLICT (session_id, student_id) DO NOTHING
+     RETURNING id`,
+    [sessionId, studentId],
+  );
+  if (!r.rows[0]) return null;
+  await enqueueSync(c, r.rows[0].id);
+  return r.rows[0].id;
 }

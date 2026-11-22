@@ -22,6 +22,17 @@
       <thead><tr><th>NIM</th><th>Nama</th><th>Status</th><th>Via</th></tr></thead>
       <tbody id="att"></tbody>
     </table>
+    <h3>Absen mandiri (kode / QR)</h3>
+    <p>
+      Berlaku <input id="minutes" type="number" value="15" min="1" max="180" style="width:4em"> menit
+      <button id="openCode">Buka kode absen</button>
+      <button id="offCode">Matikan kode</button>
+    </p>
+    <div id="codeBox" hidden>
+      <div style="font-size:2.5em;letter-spacing:.2em;font-family:monospace" id="codeText"></div>
+      <div id="codeExp"></div>
+      <img id="qr" alt="QR" width="240" height="240">
+    </div>
     <p>
       <button id="markAll">Semua Hadir</button>
       <button id="save">Simpan</button>
@@ -60,9 +71,19 @@
       $('attBox').hidden = false;
       $('attTitle').textContent = `Pertemuan ${d.session.pertemuan_ke} (${d.session.status})`;
       $('close').disabled = d.session.status === 'closed';
+      $('openCode').disabled = $('offCode').disabled = d.session.status === 'closed';
+      showCode(await api('/sessions/' + id));
       $('att').innerHTML = d.rows.map(r => `<tr data-student="${r.student_id}"><td>${esc(r.nim)}</td><td>${esc(r.nama)}</td>
         <td><select><option value="">- belum -</option>${STATUSES.map(s => `<option ${r.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
         <td>${esc(r.via || '')}</td></tr>`).join('');
+    }
+
+    function showCode(c) {
+      $('codeBox').hidden = !c || !c.code;
+      if (!c || !c.code) return;
+      $('codeText').textContent = c.code;
+      $('codeExp').textContent = 'Berlaku sampai ' + new Date(c.code_expires_at).toLocaleTimeString('id-ID');
+      $('qr').src = c.qr;
     }
 
     function collect() {
@@ -74,6 +95,12 @@
     $('course').onchange = run(loadSessions);
     $('newSession').onclick = run(async () => { await api('/sessions', 'POST', { course_id: +$('course').value }); await loadSessions(); });
     $('sessions').onclick = run(async e => { if (e.target.dataset.open) await openSession(e.target.dataset.open); });
+    $('openCode').onclick = run(async () => {
+      showCode(await api('/sessions/' + currentSession.id, 'PATCH', { action: 'code', minutes: +$('minutes').value }));
+    });
+    $('offCode').onclick = run(async () => {
+      await api('/sessions/' + currentSession.id, 'PATCH', { action: 'code-off' }); showCode(null);
+    });
     $('markAll').onclick = () => document.querySelectorAll('#att select').forEach(s => s.value = 'Hadir');
     $('save').onclick = run(async () => {
       const records = collect();

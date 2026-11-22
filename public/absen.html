@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Absen - Absensi</title></head>
+<body>
+  <p><a href="/">&larr; Beranda</a></p>
+  <h1>Absen dengan Kode</h1>
+  <p>Masukkan kode dari dosen, atau scan QR yang ditampilkan.</p>
+  <form id="f">
+    <input id="code" placeholder="KODE 6 KARAKTER" maxlength="6" required style="text-transform:uppercase;font-size:1.5em;width:9em">
+    <button>Absen</button>
+  </form>
+  <p id="msg"></p>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    async function api(path, method = 'GET', body) {
+      const res = await fetch('/api' + path, {
+        method,
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('token') },
+        body: body && JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request gagal');
+      return data;
+    }
+    const params = new URLSearchParams(location.search);
+    if (params.get('code')) $('code').value = params.get('code').toUpperCase();
+
+    $('f').onsubmit = async e => {
+      e.preventDefault();
+      $('msg').style.color = 'red'; $('msg').textContent = '';
+      try {
+        const r = await api('/checkin', 'POST', { code: $('code').value });
+        $('msg').style.color = 'green';
+        $('msg').textContent = `Berhasil! ${r.matkul}, pertemuan ${r.pertemuan_ke}: ${r.status}`;
+        $('code').value = '';
+      } catch (err) { $('msg').textContent = err.message; }
+    };
+
+    // Wajib login; jika belum, kirim ke beranda lalu kembali ke halaman ini (kode tetap terbawa)
+    api('/auth/me').then(d => { if (d.user.role !== 'mahasiswa') location.href = '/'; })
+      .catch(() => { location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); });
+  </script>
+</body>
+</html>

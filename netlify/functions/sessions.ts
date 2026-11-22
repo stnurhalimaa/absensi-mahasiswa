@@ -2,11 +2,27 @@ import type { Config } from '@netlify/functions';
 import { db, tx } from '../../lib/db';
 import { requireAuth } from '../../lib/auth';
 import { getSessionFor, upsertAttendance } from '../../lib/attendance';
+import { generateUniqueCode, qrFor, ttlMinutes } from '../../lib/sessionCode';
 import { handle, json, error, readJson, pathId, HttpError } from '../../lib/http';
 
 export default handle(async (req) => {
   const user = requireAuth(req, 'admin', 'dosen');
   const id = pathId(req);
+  const origin = new URL(req.url).origin;
+
+  if (req.method === 'GET' && id) {
+    // Detail satu sesi, termasuk kode & QR jika masih aktif
+    const s = await getSessionFor(user, id);
+    const active = s.code && s.status === 'open' && s.code_expires_at && new Date(s.code_expires_at) > new Date();
+    return json({
+      id: s.id,
+      pertemuan_ke: s.pertemuan_ke,
+      status: s.status,
+      code: active ? s.code : null,
+      code_expires_at: active ? s.code_expires_at : null,
+      qr: active ? await qrFor(origin, s.code!) : null,
+    });
+  }
 
   if (req.method === 'GET') {
     const courseId = Number(new URL(req.url).searchParams.get('course_id'));
@@ -42,26 +58,46 @@ export default handle(async (req) => {
     return json(rows[0], 201);
   }
 
-  // Tutup sesi: yang belum tercatat otomatis ditandai Alpha
   if (req.method === 'PATCH') {
     if (!id) throw new HttpError(400, 'ID wajib');
-    const b = await readJson<{ action?: string }>(req);
-    if (b.action !== 'close') throw new HttpError(400, "action harus 'close'");
+    const b = await readJson<{ action?: string; minutes?: number }>(req);
     const s = await getSessionFor(user, id);
-    if (s.status === 'closed') throw new HttpError(409, 'Sesi sudah ditutup');
 
-    const alpha = await tx(async (c) => {
-      const missing = await c.query(
-        `SELECT e.student_id FROM enrollments e
-         WHERE e.course_id = $1
-           AND NOT EXISTS (SELECT 1 FROM attendances a WHERE a.session_id = $2 AND a.student_id = e.student_id)`,
-        [s.course_id, s.id],
+    // Buka (atau perbarui) kode absen mandiri
+    if (b.action === 'code') {
+      if (s.status === 'closed') throw new HttpError(409, 'Sesi sudah ditutup');
+      const code = await generateUniqueCode();
+      const { rows } = await db().query(
+        `UPDATE sessions SET code = $1, code_expires_at = now() + make_interval(mins => $2)
+         WHERE id = $3 RETURNING code, code_expires_at`,
+        [code, ttlMinutes(b.minutes), s.id],
       );
-      for (const r of missing.rows) await upsertAttendance(c, s.id, r.student_id, 'Alpha', 'dosen');
-      await c.query(`UPDATE sessions SET status = 'closed', code = NULL, code_expires_at = NULL WHERE id = $1`, [s.id]);
-      return missing.rowCount ?? 0;
-    });
-    return json({ ok: true, ditandai_alpha: alpha });
+      return json({ ...rows[0], qr: await qrFor(origin, rows[0].code) });
+    }
+
+    // Matikan kode tanpa menutup sesi
+    if (b.action === 'code-off') {
+      await db().query('UPDATE sessions SET code = NULL, code_expires_at = NULL WHERE id = $1', [s.id]);
+      return json({ ok: true });
+    }
+
+    // Tutup sesi: yang belum tercatat otomatis ditandai Alpha
+    if (b.action === 'close') {
+      if (s.status === 'closed') throw new HttpError(409, 'Sesi sudah ditutup');
+      const alpha = await tx(async (c) => {
+        const missing = await c.query(
+          `SELECT e.student_id FROM enrollments e
+           WHERE e.course_id = $1
+             AND NOT EXISTS (SELECT 1 FROM attendances a WHERE a.session_id = $2 AND a.student_id = e.student_id)`,
+          [s.course_id, s.id],
+        );
+        for (const r of missing.rows) await upsertAttendance(c, s.id, r.student_id, 'Alpha', 'dosen');
+        await c.query(`UPDATE sessions SET status = 'closed', code = NULL, code_expires_at = NULL WHERE id = $1`, [s.id]);
+        return missing.rowCount ?? 0;
+      });
+      return json({ ok: true, ditandai_alpha: alpha });
+    }
+    throw new HttpError(400, "action harus 'code', 'code-off', atau 'close'");
   }
 
   return error('Method tidak diizinkan', 405);
