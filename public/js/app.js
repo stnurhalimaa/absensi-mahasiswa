@@ -81,9 +81,15 @@ export async function guard(roles) {
 export function toast(message, kind = '') {
   let box = document.getElementById('toasts');
   if (!box) { box = Object.assign(document.createElement('div'), { id: 'toasts' }); document.body.append(box); }
-  const el = Object.assign(document.createElement('div'), { className: 'toast ' + kind, textContent: message });
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
+  el.innerHTML = `<span class="ti">${kind === 'ok' ? '&#10003;' : kind === 'bad' ? '!' : 'i'}</span><span class="tm"></span>`;
+  el.querySelector('.tm').textContent = message;
+  const close = () => { if (el.classList.contains('leaving')) return; el.classList.add('leaving'); setTimeout(() => el.remove(), 260); };
+  el.onclick = close;
   box.append(el);
-  setTimeout(() => el.remove(), kind === 'bad' ? 6000 : 3500);
+  setTimeout(close, kind === 'bad' ? 6000 : 3500);
 }
 
 // Jalankan aksi tombol: nonaktifkan selama berjalan, tampilkan error sebagai toast.
@@ -93,6 +99,98 @@ export async function act(btn, fn) {
   catch (e) { toast(e.message, 'bad'); }
   finally { if (btn) btn.disabled = false; }
 }
+
+// ---------- Modal & dialog (muncul/hilang dengan animasi) ----------
+const anyModalOpen = () => document.querySelector('.modal:not([hidden])');
+export function showModal(el) { el.classList.remove('closing'); el.hidden = false; document.body.classList.add('modal-open'); }
+export function hideModal(el) {
+  if (el.hidden || el.classList.contains('closing')) return;
+  el.classList.add('closing');
+  setTimeout(() => { el.hidden = true; el.classList.remove('closing'); if (!anyModalOpen()) document.body.classList.remove('modal-open'); }, 200);
+}
+
+function openDynamicModal(html, role) {
+  const m = document.createElement('div');
+  m.className = 'modal'; m.setAttribute('role', role); m.setAttribute('aria-modal', 'true');
+  m.innerHTML = html; document.body.append(m); document.body.classList.add('modal-open');
+  const close = () => {
+    document.removeEventListener('keydown', onKey);
+    m.classList.add('closing');
+    setTimeout(() => { m.remove(); if (!anyModalOpen()) document.body.classList.remove('modal-open'); }, 200);
+  };
+  const onKey = (e) => { if (e.key === 'Escape') (m.querySelector('[data-x="0"]') || { click: close }).click(); };
+  document.addEventListener('keydown', onKey);
+  return { m, close };
+}
+
+// Pengganti confirm(): mengembalikan Promise<boolean>
+export function confirmDialog(message, { title = 'Konfirmasi', ok = 'Ya, lanjutkan', cancel = 'Batal', danger = false } = {}) {
+  return new Promise((resolve) => {
+    const { m, close } = openDynamicModal(`<div class="modal-card small">
+        <div class="dlg-icon ${danger ? 'bad' : ''}">${danger ? '!' : '?'}</div><h2></h2><p class="muted"></p>
+        <div class="dlg-actions"><button type="button" class="btn" data-x="0"></button>
+          <button type="button" class="btn ${danger ? 'btn-danger-solid' : 'btn-primary'}" data-x="1"></button></div></div>`, 'alertdialog');
+    m.querySelector('h2').textContent = title; m.querySelector('p').textContent = message;
+    const [no, yes] = m.querySelectorAll('button'); no.textContent = cancel; yes.textContent = ok;
+    const answer = (v) => { close(); resolve(v); };
+    no.onclick = () => answer(false); yes.onclick = () => answer(true);
+    m.addEventListener('click', (e) => { if (e.target === m) answer(false); });
+    yes.focus();
+  });
+}
+
+// Popup sukses (centang beranimasi + confetti)
+export function successDialog({ title, text, href, hrefText }) {
+  const colors = ['#e48cbc', '#f6e89b', '#8e9fd2', '#3fbf86', '#1e3a8f'];
+  const confetti = Array.from({ length: 18 }, (_, i) =>
+    `<i style="--x:${Math.round((Math.random() - .5) * 360)}px;--y:${Math.round(-60 - Math.random() * 120)}px;--r:${Math.round(Math.random() * 540)}deg;--d:${(Math.random() * .25).toFixed(2)}s;background:${colors[i % colors.length]}"></i>`).join('');
+  const { m, close } = openDynamicModal(`<div class="modal-card small ok-card">
+      <div class="confetti" aria-hidden="true">${confetti}</div>
+      <div class="ok-circle"><svg viewBox="0 0 52 52" aria-hidden="true"><path d="M14 27l8 8 16-17"/></svg></div>
+      <h2></h2><p class="muted"></p>
+      <div class="dlg-actions">${href ? '<a class="btn" data-link></a>' : ''}<button type="button" class="btn btn-primary" data-x="0">Selesai</button></div></div>`, 'dialog');
+  m.querySelector('h2').textContent = title; m.querySelector('p').textContent = text;
+  if (href) { const a = m.querySelector('[data-link]'); a.href = href; a.textContent = hrefText || 'Lihat'; }
+  m.querySelector('[data-x="0"]').onclick = close;
+  m.addEventListener('click', (e) => { if (e.target === m) close(); });
+  m.querySelector('.btn-primary').focus();
+}
+
+// Hitung naik pada angka di kartu statistik (.stat .n)
+export function animateNumbers(root = document) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  root.querySelectorAll('.stat .n').forEach((el) => {
+    const m = el.textContent.trim().match(/^(\d+(?:[.,]\d+)?)(%?)$/); if (!m) return;
+    const end = parseFloat(m[1].replace(',', '.')); if (!end) return;
+    const dec = (m[1].split(/[.,]/)[1] || '').length, t0 = performance.now(), dur = 800;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = (end * e).toFixed(dec) + m[2];
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+// ---------- Latar bergerak: awan, burung, bunga (dipecah dari desain Figma) ----------
+const SCENES = {"login":[{"n":"cloud-1","x":-77,"y":483,"w":618,"h":170,"t":"cloud"},{"n":"cloud-2","x":927,"y":445,"w":601,"h":198,"t":"cloud"},{"n":"cloud-3","x":346,"y":514,"w":741,"h":149,"t":"cloud"},{"n":"cloud-4","x":-83,"y":691,"w":249,"h":141,"t":"cloud"},{"n":"cloud-5","x":1317,"y":521,"w":214,"h":138,"t":"cloud"},{"n":"bird-l1","x":1056.6,"y":84.8,"w":110.9,"h":78.0,"t":"bird"},{"n":"bird-l2","x":1206.7,"y":175.2,"w":89.9,"h":63.6,"t":"bird"},{"n":"bird-l3","x":1026.2,"y":295.1,"w":70.1,"h":50.0,"t":"bird"}],"page":[{"n":"bird-p1","x":1076.6,"y":94.8,"w":110.9,"h":78.0,"t":"bird"},{"n":"bird-p2","x":1212.8,"y":171.4,"w":87.6,"h":62.0,"t":"bird"},{"n":"bird-p3","x":213.4,"y":152.2,"w":75.9,"h":54.0,"t":"bird"},{"n":"flower-1","x":1338,"y":527,"w":64,"h":63,"t":"flower"},{"n":"flower-2","x":37,"y":614,"w":50,"h":49,"t":"flower"},{"n":"flower-3","x":1372,"y":819,"w":40,"h":40,"t":"flower"},{"n":"flower-4","x":312,"y":282,"w":36,"h":34,"t":"flower"},{"n":"flower-5","x":1045,"y":275,"w":30,"h":29,"t":"flower"}]};
+let fitScene = null;
+export function mountScene(kind = 'page') {
+  document.querySelector('.scene-wrap')?.remove();
+  if (fitScene) { removeEventListener('resize', fitScene); fitScene = null; }
+  const wrap = document.createElement('div');
+  wrap.className = 'scene-wrap scene-' + kind; wrap.setAttribute('aria-hidden', 'true');
+  const base = { cloud: 22, bird: 6, flower: 3.4 }, span = { cloud: 12, bird: 4, flower: 2.2 };
+  wrap.innerHTML = '<div class="scene">' + SCENES[kind].map((a, i) =>
+    `<img class="sc ${a.t}" src="/img/scene/${a.n}.svg" alt="" style="left:${a.x}px;top:${a.y}px;width:${a.w}px;height:${a.h}px;--dur:${(base[a.t] + (i * 1.7) % span[a.t]).toFixed(1)}s;--delay:-${((i * 3.1) % 9).toFixed(1)}s">`).join('') + '</div>';
+  document.body.prepend(wrap);
+  if (kind === 'login') {
+    fitScene = () => wrap.style.setProperty('--s', Math.max(innerWidth / 1440, innerHeight / 960).toFixed(4));
+    fitScene(); addEventListener('resize', fitScene);
+  }
+}
+// Halaman selain beranda/login langsung memakai latar standar
+if (!/^\/(index\.html)?$/.test(location.pathname)) mountScene('page');
 
 const STATUS_KIND = { Hadir: 'ok', Izin: 'info', Sakit: 'warn', Alpha: 'bad', synced: 'ok', pending: 'warn', failed: 'bad', open: 'ok', closed: '' };
 export const badge = (text, kind) => `<span class="badge ${kind ?? STATUS_KIND[text] ?? ''}">${esc(text)}</span>`;

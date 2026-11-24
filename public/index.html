@@ -11,7 +11,7 @@
   <main class="container" id="app"></main>
 
   <script type="module">
-    import { api, setToken, token, mountShell, menuFor, esc } from '/js/app.js';
+    import { api, setToken, token, mountShell, menuFor, esc, mountScene } from '/js/app.js';
     const app = document.getElementById('app');
 
     const DESC = {
@@ -33,6 +33,7 @@
     function renderLogin() {
       document.querySelector('.topbar')?.remove();
       document.body.classList.add('login-page');
+      mountScene('login');
       const bar = document.createElement('header');
       bar.className = 'topbar';
       bar.innerHTML = `<div class="topbar-in"><a class="brand" href="/">absensi</a><span class="grow"></span>
@@ -87,12 +88,13 @@
 
     function renderHome(user) {
       document.body.classList.remove('login-page');
+      mountScene('page');
       mountShell(user);
       app.className = 'container';
       app.innerHTML = `
         <div class="page-head"><h1>Halo, ${esc(user.role === 'admin' ? 'Admin' : user.nama)}</h1><p>Pilih menu untuk mulai.</p></div>
         <div class="home-cards">${menuFor(user.role).map(([href, label], i) =>
-          `<a class="home-card c${i % 4}" href="${href}"><span class="num">0${i + 1}</span><h3>${esc(label).replace('Sinkronisasi', 'Sinkro&shy;nisasi')}</h3>
+          `<a class="home-card c${i % 4}" href="${href}" style="--i:${i}"><span class="num">0${i + 1}</span><h3>${esc(label).replace('Sinkronisasi', 'Sinkro&shy;nisasi')}</h3>
             <img class="ico" src="/img/${ICON[href] ?? 'icon-dashboard'}.svg" alt="">
             <p>${esc(DESC[href] ?? '')}</p><span class="go">Buka &rarr;</span><i class="big">${i + 1}</i></a>`).join('')}</div>`;
     }

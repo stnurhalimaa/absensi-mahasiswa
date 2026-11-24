@@ -33,7 +33,7 @@
   </main>
 
   <script type="module">
-    import { api, guard, esc, badge, toast, act, fmtTime } from '/js/app.js';
+    import { api, guard, esc, badge, toast, act, fmtTime, animateNumbers } from '/js/app.js';
     await guard(['admin']);
     const $ = (id) => document.getElementById(id);
     const tile = (n, l, kind = '') => `<div class="card stat ${kind}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
@@ -43,6 +43,7 @@
       $('tiles').innerHTML = tile(d.total.synced, 'Berhasil', 'ok') + tile(d.total.pending, 'Menunggu', d.total.pending ? 'warn' : '')
         + tile(d.total.failed, 'Gagal', d.total.failed ? 'bad' : '')
         + tile(d.telegram ? 'Aktif' : 'Belum diatur', 'Notifikasi Telegram');
+      if (!window.__tilesShown) { window.__tilesShown = true; animateNumbers($('tiles')); }
       $('jobs').innerHTML = d.jobs.map((j) => `<tr>
         <td>#${j.id}</td><td>${esc(j.kode)}</td><td class="num">${j.pertemuan_ke}</td><td>${esc(j.nim)}</td><td>${badge(j.absen)}</td>
         <td>${badge({ synced: 'Berhasil', pending: 'Menunggu', failed: 'Gagal' }[j.status], j.status === 'synced' ? 'ok' : j.status === 'failed' ? 'bad' : 'warn')}</td>

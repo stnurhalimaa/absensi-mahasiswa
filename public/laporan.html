@@ -35,7 +35,7 @@
   </main>
 
   <script type="module">
-    import { api, guard, esc, percentBar, toast, act, cssVar, chartTheme } from '/js/app.js';
+    import { api, guard, esc, percentBar, toast, act, cssVar, chartTheme, animateNumbers } from '/js/app.js';
     await guard(['dosen', 'admin']);
     const $ = (id) => document.getElementById(id);
     let charts = [];
@@ -51,6 +51,7 @@
       const risk = d.mahasiswa.filter((m) => m.berisiko).length;
       $('tiles').innerHTML = tile(d.total_pertemuan, 'Pertemuan terhitung') + tile(d.mahasiswa.length, 'Peserta')
         + tile(avg === null ? '-' : avg + '%', 'Rata-rata kehadiran') + tile(risk, `Berisiko (di bawah ${d.ambang}%)`, risk ? 'bad' : 'ok');
+      animateNumbers($('tiles'));
       $('rows').innerHTML = d.mahasiswa.map((m) => `<tr><td>${esc(m.nim)}</td><td>${esc(m.nama)}</td>
         <td class="num">${m.hadir}</td><td class="num">${m.izin}</td><td class="num">${m.sakit}</td><td class="num">${m.alpha}</td>
         <td>${percentBar(m.persen, m.berisiko)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Belum ada peserta.</td></tr>';

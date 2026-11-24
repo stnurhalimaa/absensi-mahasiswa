@@ -32,7 +32,7 @@
   </main>
 
   <script type="module">
-    import { api, guard, esc, percentBar, toast, cssVar, chartTheme } from '/js/app.js';
+    import { api, guard, esc, percentBar, toast, cssVar, chartTheme, animateNumbers } from '/js/app.js';
     await guard(['admin']);
     const $ = (id) => document.getElementById(id);
     const tile = (n, l, kind = '') => `<div class="card stat ${kind}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
@@ -41,6 +41,7 @@
       const d = await api('/reports/overview');
       $('tiles').innerHTML = tile(d.total.mahasiswa, 'Mahasiswa') + tile(d.total.matkul, 'Mata kuliah')
         + tile(d.total.sesi, 'Sesi pertemuan') + tile(d.total.absensi, 'Catatan absensi');
+      animateNumbers($('tiles'));
       $('ambang').textContent = `(di bawah ${d.ambang}%)`;
 
       chartTheme();

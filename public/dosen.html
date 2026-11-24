@@ -87,7 +87,7 @@
   </div>
 
   <script type="module">
-    import { api, guard, esc, badge, toast, act } from '/js/app.js';
+    import { api, guard, esc, badge, toast, act, confirmDialog, showModal, hideModal } from '/js/app.js';
     await guard(['dosen', 'admin']);
 
     const $ = (id) => document.getElementById(id);
@@ -159,7 +159,7 @@
       toast('Absensi disimpan', 'ok'); await openSession(current.id);
     });
     $('close').onclick = (e) => act(e.currentTarget, async () => {
-      if (!confirm('Tutup sesi? Yang belum diisi akan ditandai Alpha.')) return;
+      if (!(await confirmDialog('Mahasiswa yang belum diisi akan otomatis ditandai Alpha. Sesi yang sudah ditutup tidak bisa dibuka lagi.', { title: 'Tutup sesi?', ok: 'Ya, tutup sesi', danger: true }))) return;
       const r = await api('/sessions/' + current.id, { method: 'PATCH', body: { action: 'close' } });
       toast(`Sesi ditutup (${r.ditandai_alpha} ditandai Alpha)`, 'ok'); await openSession(current.id);
     });
@@ -176,8 +176,8 @@
 
     // Mode fokus QR (modal besar untuk diproyeksikan ke kelas)
     const qm = $('qrModal');
-    const openQr = () => { qm.hidden = false; document.body.style.overflow = 'hidden'; $('qmClose').focus(); };
-    const closeQr = () => { qm.hidden = true; document.body.style.overflow = ''; };
+    const openQr = () => { showModal(qm); $('qmClose').focus(); };
+    const closeQr = () => hideModal(qm);
     $('qrOpen').onclick = openQr; $('qrFocus').onclick = openQr;
     $('qmX').onclick = closeQr; $('qmClose').onclick = closeQr;
     qm.addEventListener('click', (e) => { if (e.target === qm) closeQr(); });
