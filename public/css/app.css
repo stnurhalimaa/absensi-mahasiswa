@@ -35,9 +35,19 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; font: 15px/1.55 var(--font); color: var(--text);
-  background: var(--bg) url('/img/bg-page.svg') no-repeat center top;
-  min-height: 100vh;
+  background: var(--bg);
+  min-height: 100vh; position: relative;
 }
+/* Latar langit selebar layar: ilustrasi Figma (1440px) di tengah, langit & gelombang diperpanjang ke kiri-kanan */
+body::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1294px; z-index: -1; pointer-events: none;
+  background:
+    url('/img/bg-page.svg') center top / 1440px 1294px no-repeat,
+    radial-gradient(circle at 0 40px, #b3a6d5 40.4px, transparent 41px) calc(50% - 720px) 320px / 80px 80px repeat-x,
+    radial-gradient(circle at 80px 40px, #b3a6d5 40.4px, transparent 41px) calc(50% - 720px) 320px / 80px 80px repeat-x,
+    linear-gradient(#6c84c0, #b3a6d5) top / 100% 360px no-repeat;
+}
+body.login-page::before { display: none; }
 a { color: var(--ink); text-decoration: none; }
 a:hover { text-decoration: underline; }
 h1, h2, h3 { line-height: 1.25; margin: 0; font-family: var(--serif); font-weight: 400; color: var(--ink); }
