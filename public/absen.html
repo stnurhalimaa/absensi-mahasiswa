@@ -10,13 +10,14 @@
 <body>
   <main class="container narrow stack">
     <div class="page-head"><div><h1>Absen</h1><p>Scan QR yang ditampilkan dosen, atau masukkan kode 6 karakter.</p></div></div>
-    <section class="card stack" id="scanCard">
+    <section class="card stack idle" id="scanCard">
       <div id="scanBox" class="scan-box" hidden>
         <video id="cam" playsinline muted></video>
         <div class="scan-frame"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="line"></i></div>
       </div>
       <p id="scanHint" class="muted scan-hint" hidden>Arahkan kamera ke QR dari dosen.</p>
-      <button type="button" class="btn btn-primary btn-block" id="scanBtn">Scan QR dengan kamera</button>
+      <button type="button" class="scan-fab" id="scanBtn" aria-label="Scan QR dengan kamera"><img src="/img/scan.png" alt="" width="504" height="156"></button>
+      <button type="button" class="btn btn-primary btn-block" id="scanStop" hidden>Tutup kamera</button>
     </section>
     <form class="card stack" id="f">
       <label for="code" class="muted">Atau masukkan kode manual</label>
@@ -57,6 +58,7 @@
     // ---- Scan QR dengan kamera ----
     const box = document.getElementById('scanBox'), video = document.getElementById('cam');
     const hint = document.getElementById('scanHint'), btn = document.getElementById('scanBtn');
+    const stopBtn = document.getElementById('scanStop'), scanCard = document.getElementById('scanCard');
     let stream = null, scanning = false, busy = false;
 
     // Isi QR = URL ".../absen.html?code=XXXXXX"; terima juga kode polos 6 karakter
@@ -70,7 +72,7 @@
       scanning = false;
       if (stream) stream.getTracks().forEach((t) => t.stop());
       stream = null; video.srcObject = null;
-      box.hidden = true; hint.hidden = true; btn.textContent = 'Scan QR dengan kamera';
+      box.hidden = true; hint.hidden = true; btn.hidden = false; stopBtn.hidden = true; scanCard.classList.add('idle');
     }
 
     async function startScan() {
@@ -87,7 +89,7 @@
       }
       video.srcObject = stream;
       await video.play();
-      box.hidden = false; hint.hidden = false; btn.textContent = 'Tutup kamera';
+      box.hidden = false; hint.hidden = false; btn.hidden = true; stopBtn.hidden = false; scanCard.classList.remove('idle');
       scanning = true;
 
       const canvas = document.createElement('canvas');
@@ -124,7 +126,8 @@
       tick();
     }
 
-    btn.onclick = () => (scanning ? stopScan() : startScan());
+    btn.onclick = () => startScan();
+    stopBtn.onclick = () => stopScan();
     window.addEventListener('pagehide', stopScan);
 
     // Dibuka dari link QR (kamera bawaan HP): langsung absen

@@ -342,3 +342,10 @@ input[type=checkbox]:checked { background: var(--ink) url("data:image/svg+xml,%3
   font: 26px/1 var(--chunk); color: #e48cbc; letter-spacing: .04em; white-space: nowrap; }
 .spark { position: absolute; width: 26px; height: 26px; z-index: 1; }
 @media (max-width: 560px) { .qr-stage-box { height: 330px; } .qr-stage { transform: scale(.62); transform-origin: top center; } }
+
+/* ---------- Tombol Scan (gambar dari desain) ---------- */
+#scanCard.idle { background: none; padding: 0; }
+.scan-fab { display: block; width: 100%; max-width: 504px; margin: 0 auto; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 28px; transition: transform .15s ease, filter .15s ease; }
+.scan-fab img { display: block; width: 100%; height: auto; }
+.scan-fab:hover { transform: translateY(-3px); filter: drop-shadow(0 10px 16px rgba(30, 58, 143, .28)); }
+.scan-fab:active { transform: translateY(0) scale(.99); }
