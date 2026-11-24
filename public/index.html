@@ -20,7 +20,7 @@
       '/laporan.html': 'Rekap kehadiran, grafik, dan ekspor CSV.',
       '/sync.html': 'Pantau pengiriman data ke Google Sheets.',
       '/dosen.html': 'Buat sesi pertemuan, input absensi, dan buka kode absen.',
-      '/absen.html': 'Masukkan kode dari dosen untuk absen.',
+      '/absen.html': 'Scan QR atau masukkan kode dari dosen.',
       '/riwayat.html': 'Lihat rekap dan riwayat kehadiranmu.',
     };
 
@@ -32,18 +32,38 @@
 
     function renderLogin() {
       document.querySelector('.topbar')?.remove();
-      app.className = 'container narrow';
+      document.body.classList.add('login-page');
+      const bar = document.createElement('header');
+      bar.className = 'topbar';
+      bar.innerHTML = `<div class="topbar-in"><a class="brand" href="/">absensi</a><span class="grow"></span>
+        <a class="nav-help" id="help" href="#" style="color:#fff;font-weight:700;font-size:13px;letter-spacing:.02em">BUTUH BANTUAN?</a></div>`;
+      document.body.prepend(bar);
+      app.className = 'container';
       app.innerHTML = `
-        <div class="card login">
-          <h1>Masuk</h1>
-          <p class="muted" style="margin-bottom:1.2rem">Sistem Absensi dengan sinkronisasi Google Sheets</p>
+        <div class="login-hero">
+          <h1>Absensi kelas,<br>jadi lebih mudah.</h1>
+          <p>Sistem absensi dengan sinkronisasi Google Sheets &mdash; <b>untuk admin, dosen, dan mahasiswa.</b></p>
+        </div>
+        <p class="login-help" id="helpBox" hidden>Lupa password atau akun belum terdaftar? Hubungi admin kampus.</p>
+        <div class="login-card">
+          <h2>Masuk</h2>
+          <p class="sub">Silakan masuk dengan akun kampus kamu.</p>
           <form id="form" class="stack">
-            <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required autofocus></div>
-            <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
+            <div class="field"><label for="email">Email</label><input id="email" type="email" placeholder="nama@student.umi.ac.id" autocomplete="username" required autofocus></div>
+            <div class="field"><label for="password">Password</label>
+              <div class="pw"><input id="password" type="password" placeholder="Masukkan password" autocomplete="current-password" required>
+                <button type="button" id="showpw" aria-label="Tampilkan password">Lihat</button></div></div>
             <p id="err" class="alert bad" hidden></p>
-            <button class="btn btn-primary btn-block" id="go">Masuk</button>
+            <button class="btn btn-primary btn-block" id="go">Masuk &rarr;</button>
           </form>
-        </div>`;
+          <p class="foot">Lupa password? Hubungi admin kampus.</p>
+        </div>
+        <p class="login-roles">ADMIN &middot; DOSEN &middot; MAHASISWA</p>`;
+      document.getElementById('help').onclick = (e) => { e.preventDefault(); const h = document.getElementById('helpBox'); h.hidden = !h.hidden; };
+      document.getElementById('showpw').onclick = (e) => {
+        const pw = document.getElementById('password'), show = pw.type === 'password';
+        pw.type = show ? 'text' : 'password'; e.target.textContent = show ? 'Sembunyi' : 'Lihat';
+      };
       document.getElementById('form').onsubmit = async (e) => {
         e.preventDefault();
         const err = document.getElementById('err'), go = document.getElementById('go');
@@ -60,13 +80,21 @@
       };
     }
 
+    const ICON = {
+      '/dashboard.html': 'icon-dashboard', '/admin.html': 'icon-master', '/laporan.html': 'icon-laporan', '/sync.html': 'icon-sync',
+      '/dosen.html': 'icon-laporan', '/absen.html': 'icon-dashboard', '/riwayat.html': 'icon-master',
+    };
+
     function renderHome(user) {
+      document.body.classList.remove('login-page');
       mountShell(user);
       app.className = 'container';
       app.innerHTML = `
-        <div class="page-head"><div><h1>Halo, ${esc(user.nama)}</h1><p>Pilih menu untuk mulai.</p></div></div>
-        <div class="grid">${menuFor(user.role).map(([href, label]) =>
-          `<a class="card" href="${href}"><h3>${esc(label)}</h3><p class="muted">${esc(DESC[href] ?? '')}</p></a>`).join('')}</div>`;
+        <div class="page-head"><h1>Halo, ${esc(user.role === 'admin' ? 'Admin' : user.nama)}</h1><p>Pilih menu untuk mulai.</p></div>
+        <div class="home-cards">${menuFor(user.role).map(([href, label], i) =>
+          `<a class="home-card c${i % 4}" href="${href}"><span class="num">0${i + 1}</span><h3>${esc(label).replace('Sinkronisasi', 'Sinkro&shy;nisasi')}</h3>
+            <img class="ico" src="/img/${ICON[href] ?? 'icon-dashboard'}.svg" alt="">
+            <p>${esc(DESC[href] ?? '')}</p><span class="go">Buka &rarr;</span><i class="big">${i + 1}</i></a>`).join('')}</div>`;
     }
 
     (async () => {

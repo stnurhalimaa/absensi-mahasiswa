@@ -30,7 +30,7 @@
 
     <section class="grid two">
       <div class="card"><h2>Kehadiran per mahasiswa</h2><div class="chart-box"><canvas id="cPersen"></canvas></div></div>
-      <div class="card"><h2>Tren per pertemuan</h2><div class="chart-box"><canvas id="cTren"></canvas></div></div>
+      <div class="card card-dark"><h2>Tren per pertemuan</h2><div class="chart-box"><canvas id="cTren"></canvas></div></div>
     </section>
   </main>
 
@@ -64,9 +64,13 @@
           options: { scales: { y: { min: 0, max: 100 } }, plugins: { legend: { display: false } } } }),
         new Chart($('cTren'), { type: 'line',
           data: { labels: d.tren.map((t) => 'P' + t.pertemuan_ke), datasets: [
-            { label: 'Hadir', data: d.tren.map((t) => t.hadir), borderColor: accent, backgroundColor: accent, tension: .25 },
-            { label: 'Peserta', data: d.tren.map((t) => t.peserta), borderColor: muted, borderDash: [5, 5], pointRadius: 0 }] },
-          options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } }),
+            { label: 'Hadir', data: d.tren.map((t) => t.hadir), borderColor: '#f6e89b', backgroundColor: '#f6e89b', pointRadius: 5, borderWidth: 3, tension: .4 },
+            { label: 'Peserta', data: d.tren.map((t) => t.peserta), borderColor: '#ffffff', borderDash: [5, 5], pointRadius: 0, borderWidth: 1.5 }] },
+          options: {
+            scales: {
+              x: { ticks: { color: '#c9d3f5' }, grid: { color: 'rgba(255,255,255,.12)' } },
+              y: { beginAtZero: true, ticks: { precision: 0, color: '#c9d3f5' }, grid: { color: 'rgba(255,255,255,.12)' } } },
+            plugins: { legend: { labels: { color: '#fff', usePointStyle: true, boxWidth: 10 } } } } }),
       ];
     }
 

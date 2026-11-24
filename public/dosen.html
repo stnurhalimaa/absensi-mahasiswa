@@ -37,12 +37,16 @@
 
       <div id="codeSection">
         <div class="code-panel" id="codeBox" hidden>
-          <div class="stack">
+          <div class="code-info">
             <div class="muted small">Kode absen mandiri</div>
             <div class="code-show" id="codeText"></div>
             <div class="small" id="codeLeft"></div>
           </div>
-          <img class="qr" id="qr" alt="QR kode absen" width="200" height="200">
+          <button type="button" class="qr-btn" id="qrOpen" aria-label="Perbesar QR"><img class="qr" id="qr" alt="QR kode absen" width="200" height="200"></button>
+          <div class="qr-side">
+            <button type="button" class="btn btn-primary" id="qrFocus">&#x26F6; Fokus ke QR</button>
+            <p class="muted small">atau klik QR untuk memperbesar</p>
+          </div>
         </div>
         <div class="row" style="margin-top:.8rem">
           <div class="field"><label for="minutes">Berlaku (menit)</label><input id="minutes" type="number" value="15" min="1" max="180" style="width:6rem"></div>
@@ -58,6 +62,21 @@
       <p class="muted small">Tutup sesi: mahasiswa yang belum diisi otomatis ditandai Alpha.</p>
     </section>
   </main>
+
+  <div class="modal" id="qrModal" hidden role="dialog" aria-modal="true" aria-labelledby="qmTitle">
+    <div class="modal-card">
+      <button type="button" class="modal-x" id="qmX" aria-label="Tutup">&times;</button>
+      <h2 id="qmTitle">Scan untuk absen</h2>
+      <p class="muted" id="qmSub"></p>
+      <img class="qr-big" id="qrBig" alt="QR kode absen">
+      <div class="modal-code">
+        <div class="label">KODE ABSEN MANDIRI</div>
+        <div class="code-show" id="qmCode"></div>
+        <div class="small" id="qmLeft"></div>
+      </div>
+      <button type="button" class="btn" id="qmClose">Tutup</button>
+    </div>
+  </div>
 
   <script type="module">
     import { api, guard, esc, badge, toast, act } from '/js/app.js';
@@ -83,13 +102,15 @@
       $('codeBox').hidden = !c || !c.code;
       if (!c || !c.code) return;
       $('codeText').textContent = c.code;
-      $('qr').src = c.qr;
+      $('qr').src = c.qr; $('qrBig').src = c.qr; $('qmCode').textContent = c.code;
+      $('qmSub').textContent = `Pertemuan ${current?.pertemuan_ke ?? ''} \u00b7 ${$('course').selectedOptions[0]?.textContent ?? ''}`;
       const exp = new Date(c.code_expires_at).getTime();
       const tick = () => {
         const left = Math.max(0, Math.round((exp - Date.now()) / 1000));
-        $('codeLeft').innerHTML = left
+        const html = left
           ? `Berlaku <b>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b> lagi`
           : '<span style="color:var(--bad)">Kode kedaluwarsa. Buka kode baru.</span>';
+        $('codeLeft').innerHTML = html; $('qmLeft').innerHTML = html;
       };
       tick();
       countdown = setInterval(tick, 1000);
@@ -144,6 +165,15 @@
     const courses = await api('/courses');
     $('course').innerHTML = courses.map((c) => `<option value="${c.id}">${esc(c.kode)} - ${esc(c.nama)}</option>`).join('');
     await loadSessions();
+
+    // Mode fokus QR (modal besar untuk diproyeksikan ke kelas)
+    const qm = $('qrModal');
+    const openQr = () => { qm.hidden = false; document.body.style.overflow = 'hidden'; $('qmClose').focus(); };
+    const closeQr = () => { qm.hidden = true; document.body.style.overflow = ''; };
+    $('qrOpen').onclick = openQr; $('qrFocus').onclick = openQr;
+    $('qmX').onclick = closeQr; $('qmClose').onclick = closeQr;
+    qm.addEventListener('click', (e) => { if (e.target === qm) closeQr(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !qm.hidden) closeQr(); });
   </script>
 </body>
 </html>

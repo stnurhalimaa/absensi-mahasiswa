@@ -52,7 +52,7 @@ export function mountShell(user) {
   const header = document.createElement('header');
   header.className = 'topbar';
   header.innerHTML = `<div class="topbar-in">
-      <a class="brand" href="/"><span class="brand-dot">A</span>Absensi</a>
+      <a class="brand" href="/">absensi</a>
       <nav class="nav">${links}</nav>
       <div class="who"><span class="name">${esc(user.nama)}</span><span class="badge accent">${ROLE_LABEL[user.role]}</span>
         <button class="btn btn-sm" id="logout" type="button">Keluar</button></div>

@@ -1,0 +1,9 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="132" height="112" viewBox="0 0 132 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Group">
+<path id="Vector" d="M98 4H34C17.4315 4 4 17.4315 4 34V78C4 94.5685 17.4315 108 34 108H98C114.569 108 128 94.5685 128 78V34C128 17.4315 114.569 4 98 4Z" fill="white" stroke-width="8" stroke="white"/>
+<path id="Vector_2" d="M44 52H38C34.6863 52 32 54.6863 32 58V76C32 79.3137 34.6863 82 38 82H44C47.3137 82 50 79.3137 50 76V58C50 54.6863 47.3137 52 44 52Z" fill="#E48CBC"/>
+<path id="Vector_3" d="M68 30H62C58.6863 30 56 32.6863 56 36V76C56 79.3137 58.6863 82 62 82H68C71.3137 82 74 79.3137 74 76V36C74 32.6863 71.3137 30 68 30Z" fill="#1E3A8F"/>
+<path id="Vector_4" d="M92 42H86C82.6863 42 80 44.6863 80 48V76C80 79.3137 82.6863 82 86 82H92C95.3137 82 98 79.3137 98 76V48C98 44.6863 95.3137 42 92 42Z" fill="#F6E89B"/>
+<path id="Vector_5" d="M24 86H108" stroke-width="4" stroke-linecap="round" stroke="#1E3A8F"/>
+</g>
+</svg>

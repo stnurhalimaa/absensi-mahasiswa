@@ -26,5 +26,5 @@ export async function generateUniqueCode(): Promise<string> {
 }
 
 export async function qrFor(origin: string, code: string): Promise<string> {
-  return QRCode.toDataURL(`${origin}/absen.html?code=${code}`, { margin: 1, width: 240 });
+  return QRCode.toDataURL(`${origin}/absen.html?code=${code}`, { margin: 1, width: 480, color: { dark: '#1b2559', light: '#ffffff' } });
 }

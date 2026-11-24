@@ -16,7 +16,7 @@
 
     <section class="grid two">
       <div class="card"><h2>Rata-rata kehadiran per mata kuliah</h2><div class="chart-box"><canvas id="cRata"></canvas></div></div>
-      <div class="card">
+      <div class="card card-dark">
         <div class="card-head"><h2>Sinkronisasi Google Sheets</h2><a href="/sync.html" class="small">Detail</a></div>
         <div class="chart-box"><canvas id="cSync"></canvas></div>
       </div>
@@ -49,8 +49,8 @@
         data: { labels: d.per_matkul.map((m) => m.kode), datasets: [{ label: 'Rata-rata % hadir', data: d.per_matkul.map((m) => m.rata_rata), backgroundColor: accent, borderRadius: 6 }] },
         options: { scales: { y: { min: 0, max: 100 } }, plugins: { legend: { display: false } } } });
       new Chart($('cSync'), { type: 'doughnut',
-        data: { labels: ['Berhasil', 'Menunggu', 'Gagal'], datasets: [{ data: [d.sync.synced, d.sync.pending, d.sync.failed], backgroundColor: [cssVar('--ok'), cssVar('--warn'), cssVar('--bad')], borderWidth: 0 }] },
-        options: { cutout: '65%', plugins: { legend: { position: 'bottom' } } } });
+        data: { labels: ['Berhasil', 'Menunggu', 'Gagal'], datasets: [{ data: [d.sync.synced, d.sync.pending, d.sync.failed], backgroundColor: ['#86e3b8', '#fcc561', '#f0a0a8'], borderWidth: 0 }] },
+        options: { cutout: '65%', plugins: { legend: { position: 'bottom', labels: { color: '#fff', usePointStyle: true, boxWidth: 10, padding: 18 } } } } });
 
       $('risiko').innerHTML = d.berisiko.map((r) => `<tr><td>${esc(r.kode)}</td><td>${esc(r.nim)}</td><td>${esc(r.nama)}</td>
         <td class="num">${r.hadir}</td><td class="num">${r.total}</td><td>${percentBar(r.persen, true)}</td></tr>`).join('')
