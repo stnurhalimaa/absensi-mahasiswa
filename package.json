@@ -11,6 +11,7 @@
     "seed": "node --env-file=.env scripts/seed.mjs",
     "create-admin": "node --env-file=.env scripts/create-admin.mjs",
     "remove-demo": "node --env-file=.env scripts/remove-demo.mjs",
+    "set-password": "node --env-file=.env scripts/set-password.mjs",
     "prod-env": "node --env-file=.env scripts/prod-env.mjs"
   },
   "dependencies": {

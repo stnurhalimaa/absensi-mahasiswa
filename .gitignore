@@ -5,3 +5,4 @@ node_modules
 service-account*.json
 .DS_Store
 .netlify-env.local
+.admin-password.local
