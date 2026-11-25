@@ -33,6 +33,72 @@
       return false;
     }
 
+    // ---------- Kartu ID tim pengembang ----------
+    const TEAM = ['Audiawaliya Pratiwi Utami', 'Amrah', 'Andi Mutiara Ayu Larasati', 'Nur Wahyu'];
+    const AVATAR = ['#e48cbc', '#f6e89b', '#8e9fd2', '#1e3a8f'];
+    const initials = (n) => n.split(' ').slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+    const wide = matchMedia('(min-width: 1400px)');
+    let devEl = null, overlayEl = null;
+
+    function removeDev() { devEl?.remove(); overlayEl?.remove(); devEl = overlayEl = null; document.body.classList.remove('modal-open'); }
+    function closeDev(remember = true) {
+      if (!devEl) return;
+      const d = devEl, o = overlayEl, pop = d.classList.contains('pop');
+      devEl = overlayEl = null;
+      d.classList.add('out'); o?.classList.add('closing');
+      setTimeout(() => { d.remove(); o?.remove(); document.body.classList.remove('modal-open'); }, 460);
+      document.removeEventListener('keydown', onDevKey);
+      try { sessionStorage.setItem(pop ? 'devSeen' : 'devHidden', '1'); } catch { /* diabaikan */ }
+    }
+    const onDevKey = (e) => { if (e.key === 'Escape') closeDev(); };
+
+    function openDev() {
+      removeDev();
+      const pop = !wide.matches;
+      overlayEl = pop ? Object.assign(document.createElement('div'), { className: 'dev-overlay', innerHTML: '<div class="dev-hint">Ketuk di mana saja untuk menutup</div>' }) : null;
+      devEl = document.createElement('div');
+      devEl.className = 'dev ' + (pop ? 'pop' : 'hang');
+      devEl.setAttribute('role', 'dialog'); devEl.setAttribute('aria-label', 'Tim pengembang');
+      devEl.innerHTML = `<div class="dev-swing">
+          <svg class="dev-strap" viewBox="0 0 100 80" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 0H20L60 80H38Z" fill="#e48cbc"/><path d="M100 0H80L42 80H62Z" fill="#1e3a8f"/>
+          </svg>
+          <div class="dev-clip"></div>
+          <article class="idcard">
+            <button type="button" class="dev-x" aria-label="Tutup kartu">&times;</button>
+            <header class="idcard-head">TIM<br>PENGEMBANG</header>
+            <div class="idcard-body">
+              <h3>Absensi Mahasiswa</h3>
+              <p>Sistem Informasi Absensi Berbasis Web dengan sinkronisasi otomatis ke Google Spreadsheet</p>
+              <div class="idcard-label">Anggota kelompok</div>
+              <ul class="idcard-members">${TEAM.map((n, i) =>
+                `<li><span class="av" style="background:${AVATAR[i % 4]};color:${i % 4 === 1 ? '#1e3a8f' : '#fff'}">${esc(initials(n))}</span><span>${esc(n)}</span></li>`).join('')}</ul>
+              <div class="idcard-foot">Sistem Terdistribusi &middot; 2026</div>
+            </div>
+          </article></div>`;
+      const swing = devEl.querySelector('.dev-swing');
+      devEl.querySelector('.dev-x').onclick = (e) => { e.stopPropagation(); closeDev(); };
+      if (pop) {
+        overlayEl.onclick = () => closeDev(); devEl.onclick = () => closeDev();
+        document.body.append(overlayEl); document.body.classList.add('modal-open');
+      } else {
+        // di layar lebar: ketuk kartu = ayunan
+        devEl.querySelector('.idcard').onclick = () => { swing.classList.remove('kick'); void swing.offsetWidth; swing.classList.add('kick'); };
+        swing.addEventListener('animationend', (e) => { if (e.animationName === 'dev-kick') swing.classList.remove('kick'); });
+      }
+      document.body.append(devEl);
+      document.addEventListener('keydown', onDevKey);
+    }
+
+    function initDev() {
+      const btn = document.getElementById('devBtn');
+      btn.onclick = () => (devEl ? closeDev() : openDev());
+      let seen = false, hidden = false;
+      try { seen = !!sessionStorage.getItem('devSeen'); hidden = !!sessionStorage.getItem('devHidden'); } catch { /* diabaikan */ }
+      // tampil otomatis: layar lebar = tergantung di samping; layar sempit = popup pertama kali
+      setTimeout(() => { if (wide.matches ? !hidden : !seen) openDev(); }, 700);
+    }
+
     function renderLogin() {
       document.querySelector('.topbar')?.remove();
       document.body.classList.add('login-page');
@@ -40,6 +106,7 @@
       const bar = document.createElement('header');
       bar.className = 'topbar';
       bar.innerHTML = `<div class="topbar-in"><a class="brand" href="/">absensi</a><span class="grow"></span>
+        <button type="button" class="dev-btn" id="devBtn">Tim Pengembang</button>
         <a class="nav-help" id="help" href="#" style="color:#fff;font-weight:700;font-size:13px;letter-spacing:.02em">BUTUH BANTUAN?</a></div>`;
       document.body.prepend(bar);
       app.className = 'container';
@@ -63,6 +130,7 @@
           <p class="foot">Lupa password? Hubungi admin kampus.</p>
         </div>
         <p class="login-roles">ADMIN &middot; DOSEN &middot; MAHASISWA</p>`;
+      initDev();
       document.getElementById('help').onclick = (e) => { e.preventDefault(); const h = document.getElementById('helpBox'); h.hidden = !h.hidden; };
       document.getElementById('showpw').onclick = (e) => {
         const pw = document.getElementById('password'), show = pw.type === 'password';
@@ -91,6 +159,7 @@
 
     function renderHome(user) {
       document.body.classList.remove('login-page');
+      removeDev();
       mountScene('page');
       mountShell(user);
       app.className = 'container';

@@ -473,3 +473,49 @@ body.modal-open { overflow: hidden; }
 .err-circle path { stroke-dasharray: 26; stroke-dashoffset: 26; animation: draw .4s ease-out .3s forwards; }
 body.leaving { animation: page-out .26s ease forwards; }
 @keyframes page-out { to { opacity: 0; transform: translateY(-8px); } }
+
+/* ==========================================================================
+   Kartu ID tim pengembang (halaman login)
+   ========================================================================== */
+.dev-btn { font: 700 13px var(--font); letter-spacing: .02em; text-transform: uppercase; color: #fff; cursor: pointer; margin-right: 1.2rem;
+  background: rgba(255, 255, 255, .18); border: 1.5px solid rgba(255, 255, 255, .55); border-radius: 99px; padding: .45rem 1.05rem; transition: background .15s ease, transform .12s ease; }
+.dev-btn:hover { background: rgba(255, 255, 255, .3); }
+.dev-btn:active { transform: scale(.96); }
+.nav-help { white-space: nowrap; }
+
+.dev { z-index: 6; width: 280px; animation: dev-drop .95s cubic-bezier(.25, .8, .3, 1) both; }
+.dev.hang { position: absolute; top: 86px; right: max(24px, calc(50vw - 696px)); }
+.dev.pop { position: fixed; top: 0; left: 50%; margin-left: -140px; z-index: 70; }
+.dev.out { animation: dev-up .46s cubic-bezier(.5, 0, .9, .4) forwards; }
+.dev-swing { transform-origin: 50% 0; animation: dev-pendulum 5.2s ease-in-out infinite; }
+.dev-swing:hover { animation-play-state: paused; }
+.dev-swing.kick { animation: dev-kick 1.8s ease-out; }
+.dev-strap { display: block; width: 100px; height: 70px; margin: 0 auto -8px; }
+.dev.pop .dev-strap { height: clamp(40px, 12vh, 130px); }
+.dev-clip { position: relative; z-index: 2; width: 32px; height: 22px; margin: 0 auto -10px; border-radius: 7px; background: linear-gradient(#eef0fb, #aab3d3); box-shadow: 0 2px 4px rgba(27, 37, 89, .25); }
+.idcard { position: relative; overflow: hidden; text-align: center; background: var(--surface); border-radius: 28px; box-shadow: 0 22px 44px rgba(27, 37, 89, .32); cursor: pointer; }
+.dev.pop .idcard { cursor: default; }
+.idcard-head { position: relative; padding: 38px 16px 18px; background: var(--ink); color: #fff; font: 24px/1.1 var(--chunk); letter-spacing: .03em; }
+.idcard-head::before { content: ''; position: absolute; top: 14px; left: 50%; width: 52px; height: 10px; margin-left: -26px; border-radius: 6px; background: rgba(255, 255, 255, .28); }
+.idcard-head::after { content: ''; position: absolute; right: 18px; bottom: 12px; width: 14px; height: 14px; background: #f6e89b; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.dev-x { position: absolute; right: 12px; top: 10px; z-index: 3; width: 28px; height: 28px; border: 0; border-radius: 50%; cursor: pointer; background: rgba(255, 255, 255, .22); color: #fff; font-size: 20px; line-height: 1; transition: background .15s ease; }
+.dev-x:hover { background: rgba(255, 255, 255, .4); }
+.idcard-body { padding: 16px 20px 20px; }
+.idcard-body h3 { font-size: 22px; }
+.idcard-body > p { margin: .35rem 0 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.idcard-label { margin: 16px 0 8px; padding-top: 14px; border-top: 2px dashed var(--border); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.idcard-members { list-style: none; margin: 0; padding: 0; text-align: left; display: grid; gap: 8px; }
+.idcard-members li { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; color: var(--text); line-height: 1.25; }
+.idcard-members .av { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.idcard-foot { margin-top: 16px; display: inline-block; padding: .3rem .9rem; border-radius: 99px; background: var(--accent-soft); color: var(--ink); font-size: 12px; font-weight: 700; }
+.dev-overlay { position: fixed; inset: 0; z-index: 69; background: rgba(27, 37, 89, .62); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: fade-in .25s ease both; }
+.dev-overlay.closing { animation: fade-out .4s ease both; }
+.dev-hint { position: fixed; left: 0; right: 0; bottom: 22px; text-align: center; color: #fff; font-size: 13px; opacity: .85; pointer-events: none; animation: fade-in .6s ease 1s both; }
+@keyframes dev-drop { 0% { transform: translateY(-115%); } 55% { transform: translateY(16px); } 75% { transform: translateY(-7px); } 90% { transform: translateY(2px); } 100% { transform: none; } }
+@keyframes dev-up { to { transform: translateY(-120%) rotate(5deg); opacity: 0; } }
+@keyframes dev-pendulum { 0%, 100% { transform: rotate(-2.6deg); } 50% { transform: rotate(2.6deg); } }
+@keyframes dev-kick { 0% { transform: rotate(0); } 14% { transform: rotate(-10deg); } 30% { transform: rotate(8deg); } 46% { transform: rotate(-5.5deg); } 62% { transform: rotate(3.5deg); } 80% { transform: rotate(-1.6deg); } 100% { transform: rotate(0); } }
+@media (max-width: 720px) {
+  .dev-btn { font-size: 11px; padding: .4rem .75rem; margin-right: .6rem; }
+  .nav-help { font-size: 11px !important; }
+}
