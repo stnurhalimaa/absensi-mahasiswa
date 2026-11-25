@@ -520,3 +520,10 @@ body.leaving { animation: page-out .26s ease forwards; }
   .dev-btn { font-size: 11px; padding: .4rem .75rem; margin-right: .6rem; }
   .nav-help { font-size: 11px !important; }
 }
+
+/* ---------- Balik tampilan kamera ---------- */
+.scan-box video.flip { transform: scaleX(-1); }
+.scan-flip { position: absolute; right: 12px; bottom: 12px; z-index: 3; padding: .4rem .8rem; border: 1.5px solid rgba(255, 255, 255, .6); border-radius: 99px; cursor: pointer;
+  background: rgba(27, 37, 89, .55); color: #fff; font: 700 12px var(--font); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.scan-flip:hover { background: rgba(27, 37, 89, .75); }
+.scan-flip[aria-pressed='true'] { background: #fff; color: var(--ink); }

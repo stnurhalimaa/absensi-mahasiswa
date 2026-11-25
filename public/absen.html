@@ -16,9 +16,10 @@
     <section class="card stack idle" id="scanCard">
       <div id="scanBox" class="scan-box" hidden>
         <video id="cam" playsinline muted></video>
+        <button type="button" class="scan-flip" id="scanFlip" aria-label="Balik tampilan kamera" title="Balik tampilan kamera">&#8644; Balik</button>
         <div class="scan-frame"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="line"></i></div>
       </div>
-      <p id="scanHint" class="muted scan-hint" hidden>Arahkan kamera ke QR dari dosen.</p>
+      <p id="scanHint" class="muted scan-hint" hidden>Arahkan kamera ke QR dari dosen. Tampilan seperti cermin? Tekan &#8644; Balik.</p>
       <button type="button" class="scan-fab" id="scanBtn" aria-label="Scan QR dengan kamera">
         <img src="/img/scan-base.png" alt="" width="504" height="156">
         <svg class="scan-icon" viewBox="0 0 44 44" aria-hidden="true">
@@ -39,7 +40,7 @@
     <div id="result"></div>
   </main>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+  <script src="/js/vendor/jsqr.js"></script>
   <script type="module">
     import { api, guard, esc, act, successDialog, errorDialog } from '/js/app.js';
     await guard(['mahasiswa']);
@@ -93,7 +94,7 @@
         return;
       }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
       } catch {
         result.innerHTML = '<div class="alert bad">Izin kamera ditolak atau kamera tidak ditemukan. Izinkan kamera di browser, atau gunakan kode manual.</div>';
         return;
@@ -107,21 +108,34 @@
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       const detector = 'BarcodeDetector' in window ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
 
+      // Baca satu bingkai. jsQR sudah bisa membaca QR yang tampil seperti cermin; BarcodeDetector bawaan
+      // browser belum tentu, jadi untuknya dicoba juga versi yang dibalik kiri-kanan.
+      const decodeFrame = async () => {
+        const k = Math.min(1, 800 / video.videoWidth);
+        canvas.width = Math.round(video.videoWidth * k); canvas.height = Math.round(video.videoHeight * k);
+        for (const mirrored of detector ? [false, true] : [false]) {
+          ctx.save();
+          if (mirrored) { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          ctx.restore();
+          let text = null;
+          if (detector) {
+            const found = await detector.detect(canvas);
+            text = found[0]?.rawValue ?? null;
+          } else if (window.jsQR) {
+            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            text = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' })?.data ?? null;
+          }
+          if (text) return text;
+        }
+        return null;
+      };
+
       const tick = async () => {
         if (!scanning) return;
         if (!busy && video.readyState >= 2 && video.videoWidth) {
           let text = null;
-          try {
-            if (detector) {
-              const found = await detector.detect(video);
-              text = found[0]?.rawValue ?? null;
-            } else if (window.jsQR) {
-              canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-              ctx.drawImage(video, 0, 0);
-              const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-              text = window.jsQR(img.data, img.width, img.height)?.data ?? null;
-            }
-          } catch {}
+          try { text = await decodeFrame(); } catch {}
           const found = text && extractCode(text);
           if (found) {
             busy = true;
@@ -136,6 +150,13 @@
       };
       tick();
     }
+
+    // Balik tampilan kamera (hanya tampilan; pembacaan QR sudah mencoba dua orientasi)
+    const flipBtn = document.getElementById('scanFlip');
+    const setFlip = (on) => { video.classList.toggle('flip', on); flipBtn.setAttribute('aria-pressed', String(on)); try { localStorage.setItem('camFlip', on ? '1' : '0'); } catch {} };
+    let savedFlip = false; try { savedFlip = localStorage.getItem('camFlip') === '1'; } catch {}
+    setFlip(savedFlip);
+    flipBtn.onclick = () => setFlip(!video.classList.contains('flip'));
 
     btn.onclick = () => startScan();
     stopBtn.onclick = () => stopScan();
