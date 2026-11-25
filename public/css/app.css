@@ -451,3 +451,14 @@ body.modal-open { overflow: hidden; }
   *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
   .sc { animation: none !important; }
 }
+
+/* ---------- Burung terbang melintasi layar ---------- */
+.birds { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.bird-x { position: absolute; left: 0; top: calc(var(--y) * var(--s, 1) * 1px); width: calc(var(--w) * var(--s, 1) * 1px); will-change: transform;
+  animation: fly var(--dur, 30s) linear var(--delay, 0s) infinite; }
+.bird-y { display: block; width: 100%; height: auto; animation: glide var(--bob, 6s) ease-in-out var(--bd, 0s) infinite alternate; transform-origin: 50% 60%; }
+@keyframes fly { from { transform: translateX(-240px); } to { transform: translateX(calc(100vw + 40px)); } }
+@media (prefers-reduced-motion: reduce) {
+  .bird-x { animation: none !important; left: calc(var(--x) * var(--s, 1) * 1px); }
+  .bird-y { animation: none !important; }
+}

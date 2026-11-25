@@ -181,8 +181,15 @@ export function mountScene(kind = 'page') {
   const wrap = document.createElement('div');
   wrap.className = 'scene-wrap scene-' + kind; wrap.setAttribute('aria-hidden', 'true');
   const base = { cloud: 22, bird: 6, flower: 3.4 }, span = { cloud: 12, bird: 4, flower: 2.2 };
-  wrap.innerHTML = '<div class="scene">' + SCENES[kind].map((a, i) =>
-    `<img class="sc ${a.t}" src="/img/scene/${a.n}.svg" alt="" style="left:${a.x}px;top:${a.y}px;width:${a.w}px;height:${a.h}px;--dur:${(base[a.t] + (i * 1.7) % span[a.t]).toFixed(1)}s;--delay:-${((i * 3.1) % 9).toFixed(1)}s">`).join('') + '</div>';
+  const items = SCENES[kind], still = items.filter((a) => a.t !== 'bird'), birds = items.filter((a) => a.t === 'bird');
+  // Burung terbang melintasi layar penuh (kiri -> kanan), tiap burung beda kecepatan, tinggi, dan titik awal
+  const flight = [{ dur: 26, delay: -4 }, { dur: 34, delay: -19 }, { dur: 42, delay: -31 }];
+  wrap.innerHTML = '<div class="scene">' + still.map((a, i) =>
+    `<img class="sc ${a.t}" src="/img/scene/${a.n}.svg" alt="" style="left:${a.x}px;top:${a.y}px;width:${a.w}px;height:${a.h}px;--dur:${(base[a.t] + (i * 1.7) % span[a.t]).toFixed(1)}s;--delay:-${((i * 3.1) % 9).toFixed(1)}s">`).join('') + '</div>' +
+    '<div class="birds">' + birds.map((a, i) => {
+      const f = flight[i % flight.length];
+      return `<span class="bird-x" style="--x:${a.x};--y:${a.y};--w:${a.w};--dur:${f.dur}s;--delay:${f.delay}s"><img class="bird-y" src="/img/scene/${a.n}.svg" alt="" style="--bob:${(5 + i * 1.3).toFixed(1)}s;--bd:-${i * 2}s"></span>`;
+    }).join('') + '</div>';
   document.body.prepend(wrap);
   if (kind === 'login') {
     fitScene = () => wrap.style.setProperty('--s', Math.max(innerWidth / 1440, innerHeight / 960).toFixed(4));
