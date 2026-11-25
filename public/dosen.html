@@ -87,7 +87,7 @@
   </div>
 
   <script type="module">
-    import { api, guard, esc, badge, toast, act, confirmDialog, showModal, hideModal } from '/js/app.js';
+    import { api, guard, esc, badge, toast, act, confirmAct, successDialog, showModal, hideModal } from '/js/app.js';
     await guard(['dosen', 'admin']);
 
     const $ = (id) => document.getElementById(id);
@@ -146,29 +146,44 @@
       .filter((r) => r.status);
 
     $('course').onchange = () => { current = null; $('attBox').hidden = true; act(null, loadSessions); };
-    $('newSession').onclick = (e) => act(e.currentTarget, async () => {
-      await api('/sessions', { method: 'POST', body: { course_id: +$('course').value } });
-      toast('Sesi baru dibuat', 'ok'); await loadSessions();
-    });
+    $('newSession').onclick = (e) => confirmAct(e.currentTarget,
+      `Pertemuan baru akan dibuat untuk ${$('course').selectedOptions[0]?.textContent ?? 'mata kuliah ini'}.`,
+      { title: 'Buat sesi baru?', ok: 'Ya, buat sesi' },
+      async () => {
+        await api('/sessions', { method: 'POST', body: { course_id: +$('course').value } });
+        toast('Sesi baru dibuat', 'ok'); await loadSessions();
+      });
     $('sessions').onclick = (e) => { const id = e.target.dataset.open; if (id) act(e.target, () => openSession(id)); };
-    $('markAll').onclick = () => document.querySelectorAll('#att select').forEach((s) => (s.value = 'Hadir'));
-    $('save').onclick = (e) => act(e.currentTarget, async () => {
+    $('markAll').onclick = () => { document.querySelectorAll('#att select').forEach((s) => (s.value = 'Hadir')); toast('Semua ditandai Hadir. Klik Simpan untuk menyimpan.'); };
+    $('save').onclick = (e) => {
       const records = collect();
-      if (!records.length) throw new Error('Belum ada status yang dipilih');
-      await api('/attendance', { method: 'POST', body: { session_id: current.id, records } });
-      toast('Absensi disimpan', 'ok'); await openSession(current.id);
-    });
-    $('close').onclick = (e) => act(e.currentTarget, async () => {
-      if (!(await confirmDialog('Mahasiswa yang belum diisi akan otomatis ditandai Alpha. Sesi yang sudah ditutup tidak bisa dibuka lagi.', { title: 'Tutup sesi?', ok: 'Ya, tutup sesi', danger: true }))) return;
-      const r = await api('/sessions/' + current.id, { method: 'PATCH', body: { action: 'close' } });
-      toast(`Sesi ditutup (${r.ditandai_alpha} ditandai Alpha)`, 'ok'); await openSession(current.id);
-    });
+      if (!records.length) return toast('Belum ada status yang dipilih', 'bad');
+      const ringkas = STATUSES.map((s) => [s, records.filter((r) => r.status === s).length]).filter(([, n]) => n).map(([s, n]) => `${s} ${n}`).join(' · ');
+      return confirmAct(e.currentTarget, `${records.length} mahasiswa akan dicatat: ${ringkas}.`, { title: 'Simpan absensi?', ok: 'Ya, simpan' }, async () => {
+        await api('/attendance', { method: 'POST', body: { session_id: current.id, records } });
+        await openSession(current.id);
+        successDialog({ title: 'Absensi tersimpan!', text: `${records.length} mahasiswa tercatat (${ringkas}).` });
+      });
+    };
+    $('close').onclick = (e) => confirmAct(e.currentTarget,
+      'Mahasiswa yang belum diisi akan otomatis ditandai Alpha. Sesi yang sudah ditutup tidak bisa dibuka lagi.',
+      { title: 'Tutup sesi?', ok: 'Ya, tutup sesi', danger: true },
+      async () => {
+        const r = await api('/sessions/' + current.id, { method: 'PATCH', body: { action: 'close' } });
+        await openSession(current.id);
+        successDialog({ title: 'Sesi ditutup', text: `${r.ditandai_alpha} mahasiswa yang belum hadir ditandai Alpha.` });
+      });
     $('openCode').onclick = (e) => act(e.currentTarget, async () => {
       showCode(await api('/sessions/' + current.id, { method: 'PATCH', body: { action: 'code', minutes: +$('minutes').value } }));
+      toast(`Kode absen dibuka selama ${+$('minutes').value} menit`, 'ok');
     });
-    $('offCode').onclick = (e) => act(e.currentTarget, async () => {
-      await api('/sessions/' + current.id, { method: 'PATCH', body: { action: 'code-off' } }); showCode(null);
-    });
+    $('offCode').onclick = (e) => confirmAct(e.currentTarget,
+      'Mahasiswa tidak bisa lagi absen mandiri lewat kode atau QR sampai kode dibuka kembali.',
+      { title: 'Matikan kode absen?', ok: 'Ya, matikan' },
+      async () => {
+        await api('/sessions/' + current.id, { method: 'PATCH', body: { action: 'code-off' } }); showCode(null);
+        toast('Kode absen dimatikan', 'ok');
+      });
 
     const courses = await api('/courses');
     $('course').innerHTML = courses.map((c) => `<option value="${c.id}">${esc(c.kode)} - ${esc(c.nama)}</option>`).join('');

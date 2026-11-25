@@ -72,7 +72,7 @@
   </main>
 
   <script type="module">
-    import { api, guard, esc, toast, act, confirmDialog } from '/js/app.js';
+    import { api, guard, esc, toast, act, confirmDialog, confirmAct } from '/js/app.js';
     await guard(['admin']);
 
     const $ = (id) => document.getElementById(id);
@@ -108,17 +108,17 @@
         <td class="right"><button class="btn btn-sm btn-danger" data-del-enr="${s.id}">Keluarkan</button></td></tr>`).join('') || empty(3, 'Belum ada peserta di kelas ini.');
     }
 
-    const submit = (id, path, extra = {}) => ($(id).onsubmit = (e) => {
+    const submit = (id, path, extra = {}, okMsg = 'Tersimpan') => ($(id).onsubmit = (e) => {
       e.preventDefault();
       const f = e.target;
       act(f.querySelector('button'), async () => {
         await api(path, { method: 'POST', body: { ...form(f), ...extra } });
-        f.reset(); toast('Tersimpan', 'ok'); await load();
+        f.reset(); toast(okMsg, 'ok'); await load();
       });
     });
-    submit('fDosen', '/users', { role: 'dosen' });
-    submit('fMhs', '/students');
-    submit('fMk', '/courses');
+    submit('fDosen', '/users', { role: 'dosen' }, 'Dosen ditambahkan');
+    submit('fMhs', '/students', {}, 'Mahasiswa ditambahkan');
+    submit('fMk', '/courses', {}, 'Mata kuliah ditambahkan');
 
     $('enrCourse').onchange = () => act(null, loadEnr);
     $('enrAdd').onclick = (e) => act(e.currentTarget, async () => {
@@ -130,7 +130,7 @@
       const btn = e.target;
       if (t.delMhs && await confirmDialog('Mahasiswa ini beserta seluruh data absensinya akan dihapus permanen.', { title: 'Hapus mahasiswa?', ok: 'Ya, hapus', danger: true })) act(btn, async () => { await api('/students/' + t.delMhs, { method: 'DELETE' }); toast('Mahasiswa dihapus', 'ok'); await load(); });
       if (t.delMk && await confirmDialog('Mata kuliah ini beserta semua sesi dan absensinya akan dihapus permanen.', { title: 'Hapus mata kuliah?', ok: 'Ya, hapus', danger: true })) act(btn, async () => { await api('/courses/' + t.delMk, { method: 'DELETE' }); toast('Mata kuliah dihapus', 'ok'); await load(); });
-      if (t.delEnr) act(e.target, async () => { await api(`/enrollments?course_id=${$('enrCourse').value}&student_id=${t.delEnr}`, { method: 'DELETE' }); await loadEnr(); });
+      if (t.delEnr && await confirmDialog('Mahasiswa ini akan dikeluarkan dari kelas. Data absensinya tidak dihapus.', { title: 'Keluarkan dari kelas?', ok: 'Ya, keluarkan', danger: true })) act(btn, async () => { await api(`/enrollments?course_id=${$('enrCourse').value}&student_id=${t.delEnr}`, { method: 'DELETE' }); toast('Mahasiswa dikeluarkan dari kelas', 'ok'); await loadEnr(); });
     };
 
     await load();

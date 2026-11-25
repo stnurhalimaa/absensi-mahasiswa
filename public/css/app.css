@@ -462,3 +462,14 @@ body.modal-open { overflow: hidden; }
   .bird-x { animation: none !important; left: calc(var(--x) * var(--s, 1) * 1px); }
   .bird-y { animation: none !important; }
 }
+
+/* ---------- Spinner di tombol, popup gagal, keluar halaman ---------- */
+.btn.loading { position: relative; color: transparent !important; pointer-events: none; }
+.btn.loading::after { content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
+  border: 2.5px solid var(--ink); border-right-color: transparent; animation: spin .7s linear infinite; }
+.btn-primary.loading::after, .btn-danger-solid.loading::after { border-color: #fff; border-right-color: transparent; }
+.err-circle { width: 88px; height: 88px; margin: 0 auto 1rem; border-radius: 50%; background: var(--bad-soft); display: grid; place-items: center; animation: pop-in .5s cubic-bezier(.2, .9, .3, 1.35) .05s both, shake .5s ease .45s; }
+.err-circle svg { width: 56px; height: 56px; fill: none; stroke: var(--bad); stroke-width: 4.5; stroke-linecap: round; }
+.err-circle path { stroke-dasharray: 26; stroke-dashoffset: 26; animation: draw .4s ease-out .3s forwards; }
+body.leaving { animation: page-out .26s ease forwards; }
+@keyframes page-out { to { opacity: 0; transform: translateY(-8px); } }

@@ -33,7 +33,7 @@
   </main>
 
   <script type="module">
-    import { api, guard, esc, badge, toast, act, fmtTime, animateNumbers } from '/js/app.js';
+    import { api, guard, esc, badge, toast, act, confirmAct, fmtTime, animateNumbers } from '/js/app.js';
     await guard(['admin']);
     const $ = (id) => document.getElementById(id);
     const tile = (n, l, kind = '') => `<div class="card stat ${kind}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
@@ -59,11 +59,12 @@
       el.className = 'alert ' + (r.gagal_permanen ? 'bad' : r.akan_diulang ? 'warn' : 'ok');
       el.textContent = `Diproses ${r.diproses}: berhasil ${r.berhasil}, akan diulang ${r.akan_diulang}, gagal permanen ${r.gagal_permanen}`
         + (r.diulang !== undefined ? ` (di-reset ${r.diulang})` : '') + (r.error ? '. ' + r.error[0] : '');
+      toast(r.diproses ? `Sinkronisasi: ${r.berhasil} berhasil, ${r.gagal_permanen + r.akan_diulang} bermasalah` : 'Tidak ada data yang perlu disinkronkan', r.gagal_permanen ? 'bad' : r.berhasil ? 'ok' : '');
     };
 
     $('run').onclick = (e) => act(e.currentTarget, async () => { summarize(await api('/sync/run', { method: 'POST' })); await refresh(); });
-    $('retryAll').onclick = (e) => act(e.currentTarget, async () => { summarize(await api('/sync/retry', { method: 'POST', body: {} })); await refresh(); });
-    $('testAlert').onclick = (e) => act(e.currentTarget, async () => { await api('/sync/test-alert', { method: 'POST' }); toast('Pesan uji terkirim ke Telegram', 'ok'); });
+    $('retryAll').onclick = (e) => confirmAct(e.currentTarget, 'Semua job yang gagal akan dijadwalkan ulang dan dicoba kembali.', { title: 'Coba lagi semua yang gagal?', ok: 'Ya, coba lagi' }, async () => { summarize(await api('/sync/retry', { method: 'POST', body: {} })); await refresh(); });
+    $('testAlert').onclick = (e) => confirmAct(e.currentTarget, 'Sebuah pesan uji akan dikirim ke grup/obrolan Telegram yang terhubung.', { title: 'Kirim tes Telegram?', ok: 'Ya, kirim' }, async () => { await api('/sync/test-alert', { method: 'POST' }); toast('Pesan uji terkirim ke Telegram', 'ok'); });
     $('jobs').onclick = (e) => {
       const id = e.target.dataset.retry;
       if (id) act(e.target, async () => { summarize(await api('/sync/retry', { method: 'POST', body: { id: +id } })); await refresh(); });

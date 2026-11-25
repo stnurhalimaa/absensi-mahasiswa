@@ -11,7 +11,7 @@
   <main class="container" id="app"></main>
 
   <script type="module">
-    import { api, setToken, token, mountShell, menuFor, esc, mountScene } from '/js/app.js';
+    import { api, setToken, token, mountShell, menuFor, esc, mountScene, flash, showFlash } from '/js/app.js';
     const app = document.getElementById('app');
 
     const DESC = {
@@ -74,8 +74,8 @@
             method: 'POST', auth: false,
             body: { email: document.getElementById('email').value, password: document.getElementById('password').value },
           });
-          setToken(t);
-          if (!goNext()) renderHome(user);
+          setToken(t); flash(`Selamat datang, ${user.nama}!`, 'ok');
+          if (!goNext()) { renderHome(user); showFlash(); }
         } catch (ex) { err.textContent = ex.message; err.hidden = false; }
         finally { go.disabled = false; }
       };

@@ -38,7 +38,7 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
   <script type="module">
-    import { api, guard, esc, act, successDialog } from '/js/app.js';
+    import { api, guard, esc, act, successDialog, errorDialog } from '/js/app.js';
     await guard(['mahasiswa']);
     const code = document.getElementById('code'), result = document.getElementById('result');
     const preset = new URLSearchParams(location.search).get('code');
@@ -53,7 +53,7 @@
         successDialog({ title: 'Berhasil absen!', text: `${r.matkul}, pertemuan ${r.pertemuan_ke}: ${r.status}.`, href: '/riwayat.html', hrefText: 'Lihat riwayat' });
         return true;
       } catch (ex) {
-        result.innerHTML = `<div class="alert bad">${esc(ex.message)}</div>`;
+        errorDialog({ title: 'Absen gagal', text: ex.message });
         return false;
       }
     }

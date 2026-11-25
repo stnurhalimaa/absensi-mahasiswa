@@ -28,6 +28,7 @@ export async function api(path, { method = 'GET', body, auth = true, raw = false
   if (!res.ok) {
     if (res.status === 401 && t) {
       setToken(null);
+      flash('Sesi kamu berakhir. Silakan masuk lagi.', 'bad');
       if (location.pathname !== '/') location.href = '/?next=' + encodeURIComponent(location.pathname + location.search);
     }
     throw new Error(data.error || `Permintaan gagal (${res.status})`);
@@ -58,7 +59,11 @@ export function mountShell(user) {
         <button class="btn btn-sm" id="logout" type="button">Keluar</button></div>
     </div>`;
   document.body.prepend(header);
-  header.querySelector('#logout').onclick = () => { setToken(null); location.href = '/'; };
+  header.querySelector('#logout').onclick = async () => {
+    if (!(await confirmDialog('Kamu perlu masuk lagi untuk memakai aplikasi ini.', { title: 'Yakin keluar?', ok: 'Ya, keluar', cancel: 'Tetap di sini' }))) return;
+    setToken(null); flash('Kamu sudah keluar. Sampai jumpa!', 'ok');
+    document.body.classList.add('leaving'); setTimeout(() => { location.href = '/'; }, 260);
+  };
 }
 
 // Wajib login (dan peran yang sesuai). Mengembalikan data user, atau mengarahkan pergi.
@@ -94,11 +99,26 @@ export function toast(message, kind = '') {
 
 // Jalankan aksi tombol: nonaktifkan selama berjalan, tampilkan error sebagai toast.
 export async function act(btn, fn) {
-  if (btn) btn.disabled = true;
+  if (btn) { btn.disabled = true; btn.classList.add('loading'); }
   try { return await fn(); }
   catch (e) { toast(e.message, 'bad'); }
-  finally { if (btn) btn.disabled = false; }
+  finally { if (btn) { btn.disabled = false; btn.classList.remove('loading'); } }
 }
+
+// Konfirmasi dulu (dialog beranimasi), baru jalankan aksi dengan spinner di tombol
+export async function confirmAct(btn, message, opts, fn) {
+  if (await confirmDialog(message, opts)) return act(btn, fn);
+}
+
+// Pesan singkat yang tetap tampil setelah pindah halaman (mis. setelah masuk/keluar)
+export function flash(message, kind = '') { try { sessionStorage.setItem('flash', JSON.stringify({ message, kind })); } catch { /* diabaikan */ } }
+export function showFlash() {
+  try {
+    const f = JSON.parse(sessionStorage.getItem('flash') || 'null'); sessionStorage.removeItem('flash');
+    if (f) toast(f.message, f.kind);
+  } catch { /* diabaikan */ }
+}
+setTimeout(showFlash, 350);
 
 // ---------- Modal & dialog (muncul/hilang dengan animasi) ----------
 const anyModalOpen = () => document.querySelector('.modal:not([hidden])');
@@ -151,6 +171,18 @@ export function successDialog({ title, text, href, hrefText }) {
       <div class="dlg-actions">${href ? '<a class="btn" data-link></a>' : ''}<button type="button" class="btn btn-primary" data-x="0">Selesai</button></div></div>`, 'dialog');
   m.querySelector('h2').textContent = title; m.querySelector('p').textContent = text;
   if (href) { const a = m.querySelector('[data-link]'); a.href = href; a.textContent = hrefText || 'Lihat'; }
+  m.querySelector('[data-x="0"]').onclick = close;
+  m.addEventListener('click', (e) => { if (e.target === m) close(); });
+  m.querySelector('.btn-primary').focus();
+}
+
+// Popup gagal (silang beranimasi + getar)
+export function errorDialog({ title, text }) {
+  const { m, close } = openDynamicModal(`<div class="modal-card small err-card">
+      <div class="err-circle"><svg viewBox="0 0 52 52" aria-hidden="true"><path d="M17 17l18 18M35 17L17 35"/></svg></div>
+      <h2></h2><p class="muted"></p>
+      <div class="dlg-actions"><button type="button" class="btn btn-primary" data-x="0">Mengerti</button></div></div>`, 'alertdialog');
+  m.querySelector('h2').textContent = title; m.querySelector('p').textContent = text;
   m.querySelector('[data-x="0"]').onclick = close;
   m.addEventListener('click', (e) => { if (e.target === m) close(); });
   m.querySelector('.btn-primary').focus();
