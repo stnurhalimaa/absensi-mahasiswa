@@ -527,3 +527,13 @@ body.leaving { animation: page-out .26s ease forwards; }
   background: rgba(27, 37, 89, .55); color: #fff; font: 700 12px var(--font); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 .scan-flip:hover { background: rgba(27, 37, 89, .75); }
 .scan-flip[aria-pressed='true'] { background: #fff; color: var(--ink); }
+
+/* ---------- Dialog formulir (Ubah) ---------- */
+.modal-card.form { width: min(480px, 100%); padding: 30px 30px 26px; text-align: left; }
+.modal-card.form h2, .modal-card.form .note { text-align: center; }
+.dlg-form { display: grid; gap: 1.1rem; margin-top: 1.2rem; }
+.dlg-fields { display: grid; gap: .95rem; }
+.dlg-fields .hint { font-size: 12px; color: var(--muted); }
+.dlg-form .dlg-actions { margin-top: .4rem; justify-content: flex-end; }
+td.right .btn + .btn { margin-left: .4rem; }
+@media (max-width: 720px) { .modal-card.form { padding: 24px 18px 20px; } }

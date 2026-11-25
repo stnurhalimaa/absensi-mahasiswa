@@ -61,6 +61,28 @@ async function enqueueSync(c: pg.PoolClient, attendanceId: number) {
   );
 }
 
+// Data yang tampil di spreadsheet (NIM/nama mahasiswa, tanggal sesi) berubah -> kirim ulang barisnya.
+// Baris dikunci oleh ID absensi, jadi tulisan lama diperbarui, bukan ditambah.
+export async function enqueueSyncForStudent(c: pg.PoolClient, studentId: number) {
+  await c.query(
+    `INSERT INTO sync_queue (attendance_id)
+     SELECT a.id FROM attendances a
+     WHERE a.student_id = $1
+       AND NOT EXISTS (SELECT 1 FROM sync_queue q WHERE q.attendance_id = a.id AND q.status = 'pending')`,
+    [studentId],
+  );
+}
+
+export async function enqueueSyncForSession(c: pg.PoolClient, sessionId: number) {
+  await c.query(
+    `INSERT INTO sync_queue (attendance_id)
+     SELECT a.id FROM attendances a
+     WHERE a.session_id = $1
+       AND NOT EXISTS (SELECT 1 FROM sync_queue q WHERE q.attendance_id = a.id AND q.status = 'pending')`,
+    [sessionId],
+  );
+}
+
 // Absen mandiri: hanya menyimpan jika belum ada catatan (tidak menimpa keputusan dosen).
 // Mengembalikan null jika sudah ada catatan.
 export async function insertSelfAttendance(

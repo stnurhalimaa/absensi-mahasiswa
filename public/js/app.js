@@ -159,6 +159,54 @@ export function confirmDialog(message, { title = 'Konfirmasi', ok = 'Ya, lanjutk
   });
 }
 
+// Dialog formulir untuk "Ubah". Tetap terbuka dan menampilkan galat bila penyimpanan gagal.
+// fields: [{ name, label, type, value, required, minlength, hint, options: [{ value, label }] }]
+// onSubmit(values) harus melempar Error bila gagal. Mengembalikan true bila tersimpan, false bila dibatalkan.
+export function formDialog({ title, fields, submit = 'Simpan', note = '', onSubmit }) {
+  return new Promise((resolve) => {
+    const { m, close } = openDynamicModal(`<div class="modal-card small form">
+        <h2></h2><p class="muted note" hidden></p>
+        <form class="dlg-form"><div class="dlg-fields"></div>
+          <p class="alert bad" data-err hidden role="alert"></p>
+          <div class="dlg-actions"><button type="button" class="btn" data-x="0">Batal</button>
+            <button class="btn btn-primary" data-ok></button></div></form></div>`, 'dialog');
+    m.querySelector('h2').textContent = title;
+    if (note) { const n = m.querySelector('.note'); n.textContent = note; n.hidden = false; }
+    m.querySelector('[data-ok]').textContent = submit;
+    const box = m.querySelector('.dlg-fields');
+    fields.forEach((f, i) => {
+      const wrap = document.createElement('div'); wrap.className = 'field';
+      const label = document.createElement('label'); label.textContent = f.label; label.htmlFor = 'ff-' + f.name;
+      const input = document.createElement(f.options ? 'select' : 'input');
+      input.id = 'ff-' + f.name; input.name = f.name;
+      if (f.options) {
+        f.options.forEach((o) => { const op = document.createElement('option'); op.value = o.value; op.textContent = o.label; input.append(op); });
+      } else {
+        input.type = f.type || 'text';
+        if (f.minlength) input.minLength = f.minlength;
+        input.autocomplete = input.type === 'password' ? 'new-password' : 'off';
+      }
+      input.value = f.value ?? '';
+      if (f.required) input.required = true;
+      wrap.append(label, input);
+      if (f.hint) { const h = document.createElement('div'); h.className = 'hint'; h.textContent = f.hint; wrap.append(h); }
+      box.append(wrap);
+      if (i === 0) setTimeout(() => input.focus(), 50);
+    });
+    const form = m.querySelector('form'), err = m.querySelector('[data-err]'), ok = m.querySelector('[data-ok]');
+    const cancel = () => { close(); resolve(false); };
+    m.querySelector('[data-x="0"]').onclick = cancel;
+    m.addEventListener('click', (e) => { if (e.target === m) cancel(); });
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      err.hidden = true; ok.disabled = true; ok.classList.add('loading');
+      try { await onSubmit(Object.fromEntries(new FormData(form))); close(); resolve(true); }
+      catch (ex) { err.textContent = ex.message; err.hidden = false; }
+      finally { ok.disabled = false; ok.classList.remove('loading'); }
+    };
+  });
+}
+
 // Popup sukses (centang beranimasi + confetti)
 export function successDialog({ title, text, href, hrefText }) {
   const colors = ['#e48cbc', '#f6e89b', '#8e9fd2', '#3fbf86', '#1e3a8f'];

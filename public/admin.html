@@ -28,7 +28,7 @@
         <div class="field"><label>Password (min. 8)</label><input name="password" type="password" minlength="8" required></div>
         <button class="btn btn-primary">Tambah dosen</button>
       </form>
-      <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Email</th></tr></thead><tbody id="dosenList"></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Email</th><th></th></tr></thead><tbody id="dosenList"></tbody></table></div>
     </section>
 
     <section data-panel="mhs" class="stack" hidden>
@@ -75,7 +75,7 @@
   </main>
 
   <script type="module">
-    import { api, guard, esc, toast, act, confirmDialog, confirmAct } from '/js/app.js';
+    import { api, guard, esc, toast, act, confirmDialog, confirmAct, formDialog } from '/js/app.js';
     await guard(['admin']);
 
     const $ = (id) => document.getElementById(id);
@@ -91,11 +91,12 @@
 
     async function load() {
       [dosen, mhs, mk] = await Promise.all([api('/users?role=dosen'), api('/students'), api('/courses')]);
-      $('dosenList').innerHTML = dosen.map((d) => `<tr><td>${esc(d.nama)}</td><td>${esc(d.email)}</td></tr>`).join('') || empty(2, 'Belum ada dosen.');
+      $('dosenList').innerHTML = dosen.map((d) => `<tr><td>${esc(d.nama)}</td><td>${esc(d.email)}</td>
+        <td class="right nowrap"><button class="btn btn-sm" data-edit-dosen="${d.id}">Ubah</button><button class="btn btn-sm btn-danger" data-del-dosen="${d.id}">Hapus</button></td></tr>`).join('') || empty(3, 'Belum ada dosen.');
       $('mhsList').innerHTML = mhs.map((s) => `<tr><td>${esc(s.nim)}</td><td>${esc(s.nama)}</td><td>${esc(s.kelas ?? '-')}</td><td>${esc(s.email ?? '-')}</td>
-        <td class="right"><button class="btn btn-sm btn-danger" data-del-mhs="${s.id}">Hapus</button></td></tr>`).join('') || empty(5, 'Belum ada mahasiswa.');
+        <td class="right nowrap"><button class="btn btn-sm" data-edit-mhs="${s.id}">Ubah</button><button class="btn btn-sm btn-danger" data-del-mhs="${s.id}">Hapus</button></td></tr>`).join('') || empty(5, 'Belum ada mahasiswa.');
       $('mkList').innerHTML = mk.map((c) => `<tr><td>${esc(c.kode)}</td><td>${esc(c.nama)}</td><td>${esc(c.dosen_nama ?? '-')}</td>
-        <td class="right"><button class="btn btn-sm btn-danger" data-del-mk="${c.id}">Hapus</button></td></tr>`).join('') || empty(4, 'Belum ada mata kuliah.');
+        <td class="right nowrap"><button class="btn btn-sm" data-edit-mk="${c.id}">Ubah</button><button class="btn btn-sm btn-danger" data-del-mk="${c.id}">Hapus</button></td></tr>`).join('') || empty(4, 'Belum ada mata kuliah.');
       document.querySelector('#fMk [name=dosen_id]').innerHTML = '<option value="">- belum ada -</option>' + dosen.map((d) => `<option value="${d.id}">${esc(d.nama)}</option>`).join('');
       const keep = $('enrCourse').value;
       $('enrCourse').innerHTML = mk.map((c) => `<option value="${c.id}">${esc(c.kode)} - ${esc(c.nama)}</option>`).join('');
@@ -131,6 +132,57 @@
     document.body.onclick = async (e) => {
       const t = e.target.dataset; if (!t) return;
       const btn = e.target;
+
+      // ---- Ubah (edit) ----
+      if (t.editDosen) {
+        const d = dosen.find((x) => String(x.id) === t.editDosen); if (!d) return;
+        const saved = await formDialog({
+          title: 'Ubah dosen',
+          fields: [
+            { name: 'nama', label: 'Nama', value: d.nama, required: true },
+            { name: 'email', label: 'Email', type: 'email', value: d.email, required: true },
+            { name: 'password', label: 'Password baru (opsional)', type: 'password', minlength: 8, hint: 'Kosongkan jika password tidak diganti. Minimal 8 karakter.' },
+          ],
+          onSubmit: (v) => api('/users/' + d.id, { method: 'PUT', body: v }),
+        });
+        if (saved) { toast('Data dosen diperbarui', 'ok'); await load(); }
+        return;
+      }
+      if (t.editMhs) {
+        const s = mhs.find((x) => String(x.id) === t.editMhs); if (!s) return;
+        const saved = await formDialog({
+          title: 'Ubah mahasiswa',
+          note: 'Perubahan NIM atau nama ikut memperbarui baris di spreadsheet dalam sekitar 1 menit.',
+          fields: [
+            { name: 'nim', label: 'NIM', value: s.nim, required: true },
+            { name: 'nama', label: 'Nama', value: s.nama, required: true },
+            { name: 'kelas', label: 'Kelas', value: s.kelas ?? '' },
+            { name: 'email', label: s.user_id ? 'Email login' : 'Email login (opsional)', type: 'email', value: s.email ?? '', hint: s.user_id ? 'Mahasiswa ini sudah punya akun login.' : 'Isi email dan password jika mahasiswa perlu login untuk absen.' },
+            { name: 'password', label: s.user_id ? 'Password baru (opsional)' : 'Password (min. 8, jika membuat akun)', type: 'password', minlength: 8, hint: s.user_id ? 'Kosongkan jika password tidak diganti.' : '' },
+          ],
+          onSubmit: (v) => api('/students/' + s.id, { method: 'PUT', body: v }),
+        });
+        if (saved) { toast('Data mahasiswa diperbarui', 'ok'); await load(); }
+        return;
+      }
+      if (t.editMk) {
+        const c = mk.find((x) => String(x.id) === t.editMk); if (!c) return;
+        const saved = await formDialog({
+          title: 'Ubah mata kuliah',
+          note: 'Kode tidak bisa diubah setelah mata kuliah punya data absensi.',
+          fields: [
+            { name: 'kode', label: 'Kode', value: c.kode, required: true },
+            { name: 'nama', label: 'Nama mata kuliah', value: c.nama, required: true },
+            { name: 'dosen_id', label: 'Dosen pengampu', value: c.dosen_id ?? '', options: [{ value: '', label: '- belum ada -' }, ...dosen.map((d) => ({ value: String(d.id), label: d.nama }))] },
+          ],
+          onSubmit: (v) => api('/courses/' + c.id, { method: 'PUT', body: v }),
+        });
+        if (saved) { toast('Mata kuliah diperbarui', 'ok'); await load(); }
+        return;
+      }
+
+      // ---- Hapus ----
+      if (t.delDosen && await confirmDialog('Akun dosen ini akan dihapus dan tidak bisa login lagi. Mata kuliah yang diampunya menjadi tanpa pengampu.', { title: 'Hapus dosen?', ok: 'Ya, hapus', danger: true })) act(btn, async () => { await api('/users/' + t.delDosen, { method: 'DELETE' }); toast('Dosen dihapus', 'ok'); await load(); });
       if (t.delMhs && await confirmDialog('Mahasiswa ini beserta seluruh data absensinya akan dihapus permanen.', { title: 'Hapus mahasiswa?', ok: 'Ya, hapus', danger: true })) act(btn, async () => { await api('/students/' + t.delMhs, { method: 'DELETE' }); toast('Mahasiswa dihapus', 'ok'); await load(); });
       if (t.delMk && await confirmDialog('Mata kuliah ini beserta semua sesi dan absensinya akan dihapus permanen.', { title: 'Hapus mata kuliah?', ok: 'Ya, hapus', danger: true })) act(btn, async () => { await api('/courses/' + t.delMk, { method: 'DELETE' }); toast('Mata kuliah dihapus', 'ok'); await load(); });
       if (t.delEnr && await confirmDialog('Mahasiswa ini akan dikeluarkan dari kelas. Data absensinya tidak dihapus.', { title: 'Keluarkan dari kelas?', ok: 'Ya, keluarkan', danger: true })) act(btn, async () => { await api(`/enrollments?course_id=${$('enrCourse').value}&student_id=${t.delEnr}`, { method: 'DELETE' }); toast('Mahasiswa dikeluarkan dari kelas', 'ok'); await loadEnr(); });

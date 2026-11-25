@@ -42,11 +42,23 @@ export default handle(async (req) => {
   if (req.method === 'PUT') {
     if (!id) throw new HttpError(400, 'ID wajib');
     const b = await readJson(req);
+    const kode = need(b.kode, 'Kode');
+    const cur = await db().query('SELECT kode FROM courses WHERE id = $1', [id]);
+    if (!cur.rows[0]) throw new HttpError(404, 'Mata kuliah tidak ditemukan');
+    // Nama tab spreadsheet memakai kode. Mengubahnya setelah ada data akan meninggalkan tab lama yang usang.
+    if (cur.rows[0].kode !== kode) {
+      const has = await db().query(
+        'SELECT 1 FROM attendances a JOIN sessions s ON s.id = a.session_id WHERE s.course_id = $1 LIMIT 1',
+        [id],
+      );
+      if (has.rowCount) {
+        throw new HttpError(409, 'Kode tidak bisa diubah karena sudah ada data absensi (tab spreadsheet memakai kode). Nama dan dosen pengampu tetap bisa diubah.');
+      }
+    }
     const { rows } = await db().query(
       'UPDATE courses SET kode = $1, nama = $2, dosen_id = $3 WHERE id = $4 RETURNING id, kode, nama, dosen_id',
-      [need(b.kode, 'Kode'), need(b.nama, 'Nama'), dosenId(b.dosen_id), id],
+      [kode, need(b.nama, 'Nama'), dosenId(b.dosen_id), id],
     );
-    if (!rows[0]) throw new HttpError(404, 'Mata kuliah tidak ditemukan');
     return json(rows[0]);
   }
 

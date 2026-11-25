@@ -34,7 +34,9 @@
         <div class="row">
           <button class="btn" id="markAll">Semua hadir</button>
           <button class="btn btn-primary" id="save">Simpan</button>
+          <button class="btn" id="editSession">Ubah tanggal</button>
           <button class="btn btn-danger" id="close">Tutup sesi</button>
+          <button class="btn btn-danger" id="delSession">Hapus sesi</button>
         </div>
       </div>
 
@@ -90,7 +92,7 @@
   </div>
 
   <script type="module">
-    import { api, guard, esc, badge, toast, act, confirmAct, successDialog, showModal, hideModal } from '/js/app.js';
+    import { api, guard, esc, badge, toast, act, confirmAct, successDialog, showModal, hideModal, formDialog } from '/js/app.js';
     await guard(['dosen', 'admin']);
 
     const $ = (id) => document.getElementById(id);
@@ -134,6 +136,9 @@
       $('attBox').hidden = false;
       $('attTitle').textContent = `Pertemuan ${d.session.pertemuan_ke} - ${closed ? 'ditutup' : 'terbuka'}`;
       $('close').disabled = closed;
+      current.hasData = d.rows.some((r) => r.status);
+      $('delSession').disabled = current.hasData;
+      $('delSession').title = current.hasData ? 'Sesi yang sudah punya absensi tidak bisa dihapus' : 'Hapus sesi kosong ini';
       $('codeSection').hidden = closed;
       showCode(closed ? null : detail);
       $('att').innerHTML = d.rows.map((r) => `
@@ -175,6 +180,23 @@
         const r = await api('/sessions/' + current.id, { method: 'PATCH', body: { action: 'close' } });
         await openSession(current.id);
         successDialog({ title: 'Sesi ditutup', text: `${r.ditandai_alpha} mahasiswa yang belum hadir ditandai Alpha.` });
+      });
+    $('editSession').onclick = async () => {
+      const saved = await formDialog({
+        title: 'Ubah tanggal pertemuan',
+        note: `Pertemuan ${current.pertemuan_ke}. Tanggal ikut diperbarui di spreadsheet.`,
+        fields: [{ name: 'tanggal', label: 'Tanggal', type: 'date', value: current.tanggal, required: true }],
+        onSubmit: (v) => api('/sessions/' + current.id, { method: 'PATCH', body: { action: 'update', tanggal: v.tanggal } }),
+      });
+      if (saved) { toast('Tanggal pertemuan diperbarui', 'ok'); await openSession(current.id); }
+    };
+    $('delSession').onclick = (e) => confirmAct(e.currentTarget,
+      `Pertemuan ${current.pertemuan_ke} belum punya data absensi dan akan dihapus.`,
+      { title: 'Hapus sesi?', ok: 'Ya, hapus', danger: true },
+      async () => {
+        await api('/sessions/' + current.id, { method: 'DELETE' });
+        current = null; $('attBox').hidden = true; clearInterval(countdown);
+        toast('Sesi dihapus', 'ok'); await loadSessions();
       });
     $('openCode').onclick = (e) => act(e.currentTarget, async () => {
       showCode(await api('/sessions/' + current.id, { method: 'PATCH', body: { action: 'code', minutes: +$('minutes').value } }));

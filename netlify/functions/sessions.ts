@@ -1,7 +1,7 @@
 import type { Config } from '@netlify/functions';
 import { db, tx } from '../../lib/db';
 import { requireAuth } from '../../lib/auth';
-import { getSessionFor, upsertAttendance } from '../../lib/attendance';
+import { enqueueSyncForSession, getSessionFor, upsertAttendance } from '../../lib/attendance';
 import { generateUniqueCode, qrFor, ttlMinutes } from '../../lib/sessionCode';
 import { handle, json, error, readJson, pathId, HttpError } from '../../lib/http';
 
@@ -60,8 +60,20 @@ export default handle(async (req) => {
 
   if (req.method === 'PATCH') {
     if (!id) throw new HttpError(400, 'ID wajib');
-    const b = await readJson<{ action?: string; minutes?: number }>(req);
+    const b = await readJson<{ action?: string; minutes?: number; tanggal?: string }>(req);
     const s = await getSessionFor(user, id);
+
+    // Ubah tanggal pertemuan. Tanggal tampil di spreadsheet, jadi baris absensinya dikirim ulang.
+    if (b.action === 'update') {
+      const tgl = typeof b.tanggal === 'string' ? b.tanggal : '';
+      const valid = /^\d{4}-\d{2}-\d{2}$/.test(tgl) && new Date(tgl + 'T00:00:00Z').toISOString().slice(0, 10) === tgl;
+      if (!valid) throw new HttpError(400, 'Tanggal tidak valid (format YYYY-MM-DD)');
+      await tx(async (c) => {
+        await c.query('UPDATE sessions SET tanggal = $1 WHERE id = $2', [tgl, s.id]);
+        if (s.tanggal !== tgl) await enqueueSyncForSession(c, s.id);
+      });
+      return json({ ok: true, tanggal: tgl });
+    }
 
     // Buka (atau perbarui) kode absen mandiri
     if (b.action === 'code') {
@@ -97,7 +109,19 @@ export default handle(async (req) => {
       });
       return json({ ok: true, ditandai_alpha: alpha });
     }
-    throw new HttpError(400, "action harus 'code', 'code-off', atau 'close'");
+    throw new HttpError(400, "action harus 'update', 'code', 'code-off', atau 'close'");
+  }
+
+  // Hapus sesi: hanya sesi yang masih kosong (belum ada absensi), supaya data dan spreadsheet tetap konsisten.
+  if (req.method === 'DELETE') {
+    if (!id) throw new HttpError(400, 'ID wajib');
+    const s = await getSessionFor(user, id);
+    const r = await db().query(
+      'DELETE FROM sessions WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM attendances WHERE session_id = $1)',
+      [s.id],
+    );
+    if (!r.rowCount) throw new HttpError(409, 'Sesi ini sudah punya data absensi sehingga tidak bisa dihapus.');
+    return json({ ok: true });
   }
 
   return error('Method tidak diizinkan', 405);
