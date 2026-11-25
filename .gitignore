@@ -3,3 +3,5 @@ node_modules
 .netlify
 *.json.key
 service-account*.json
+.DS_Store
+.netlify-env.local

@@ -10,7 +10,8 @@
     "db:migrate": "node --env-file=.env scripts/migrate.mjs",
     "seed": "node --env-file=.env scripts/seed.mjs",
     "create-admin": "node --env-file=.env scripts/create-admin.mjs",
-    "remove-demo": "node --env-file=.env scripts/remove-demo.mjs"
+    "remove-demo": "node --env-file=.env scripts/remove-demo.mjs",
+    "prod-env": "node --env-file=.env scripts/prod-env.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -1,5 +1,19 @@
 # Panduan Deploy ke Netlify
 
+## Jalur cepat (disarankan)
+1. `npm run prod-env` membuat `.netlify-env.local` berisi semua variabel produksi (kunci Google sudah dirapikan satu baris,
+   `JWT_SECRET` dibuat baru). File ini rahasia dan diabaikan git. Nilainya tidak ditampilkan di layar.
+2. Deploy lewat Netlify CLI (tanpa GitHub), di terminal sendiri:
+   ```
+   npx netlify login
+   npx netlify init            # pilih "Create & configure a new project", nama situs bebas
+   npx netlify env:import .netlify-env.local
+   npx netlify deploy --prod
+   ```
+   Alternatif lewat GitHub: push repo, lalu di Netlify pilih **Import an existing project** dan impor variabel dari file tadi
+   (Site configuration > Environment variables > Add a variable > Import from a .env file).
+3. Hapus `.netlify-env.local` setelah variabel masuk ke Netlify.
+
 ## Sebelum deploy
 1. Database sudah dimigrasi: `npm run db:migrate` (ke database Supabase yang akan dipakai).
 2. Buat admin sungguhan: `npm run create-admin -- emailanda@domain.id "Nama Anda"`. Catat password yang tampil.
