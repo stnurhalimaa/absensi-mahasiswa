@@ -484,7 +484,8 @@ body.leaving { animation: page-out .26s ease forwards; }
 .nav-help { white-space: nowrap; }
 
 .dev { z-index: 6; width: 280px; animation: dev-drop .95s cubic-bezier(.25, .8, .3, 1) both; }
-.dev.hang { position: absolute; top: 86px; right: max(24px, calc(50vw - 696px)); }
+.dev.hang { position: absolute; top: 0; right: max(24px, calc(50vw - 696px)); }
+.dev.hang .dev-strap { height: 156px; }
 .dev.pop { position: fixed; top: 0; left: 50%; margin-left: -140px; z-index: 70; }
 .dev.out { animation: dev-up .46s cubic-bezier(.5, 0, .9, .4) forwards; }
 .dev-swing { transform-origin: 50% 0; animation: dev-pendulum 5.2s ease-in-out infinite; }
