@@ -46,7 +46,7 @@ Diagram lengkap, alur, dan ERD: [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md).
 ## Teknologi
 
 Netlify (hosting + Functions + Scheduled Functions), Node.js/TypeScript, PostgreSQL (Supabase),
-Google Sheets API (Service Account), Telegram Bot API. Frontend: HTML + CSS + JavaScript murni (tanpa build step). Tampilan sementara, mudah diganti dengan desain final.
+Google Sheets API (Service Account), Telegram Bot API. Frontend: HTML + CSS + JavaScript murni (tanpa build step).
 
 ## Menjalankan lokal
 
@@ -60,7 +60,7 @@ npm run seed             # akun & data demo (khusus pengembangan)
 npm run dev              # http://localhost:8888
 ```
 
-Akun demo (password `password123`): `admin@`, `dosen@`, `mahasiswa@absensi.local`.
+`npm run seed` membuat akun contoh untuk database pengembangan saja (lihat [scripts/seed.mjs](scripts/seed.mjs)). Jangan dijalankan pada database yang dipakai situs publik.
 
 | Perintah | Fungsi |
 |---|---|
@@ -106,4 +106,5 @@ docs/                arsitektur, setup, deploy, demo
 - Persentase kehadiran = Hadir / pertemuan terhitung. Pertemuan terhitung = sesi yang ditutup atau sudah ada absensi.
   Izin dan Sakit tidak dihitung hadir.
 - Kode absen mandiri tidak mengikat lokasi/perangkat; keamanannya bergantung pada masa berlaku kode yang singkat.
-- Tab Spreadsheet diberi nama kode mata kuliah. Mengubah kode mata kuliah membuat tab baru, tab lama tidak dihapus.
+- Tab Spreadsheet diberi nama kode mata kuliah, sehingga kode tidak bisa diubah setelah ada data absensi.
+- Menghapus mahasiswa atau mata kuliah tidak menghapus baris yang sudah ada di Spreadsheet.
